@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { Building2, HardHat, Loader2, Mountain, Truck, UserRound } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/auth/auth-provider"
@@ -106,9 +106,12 @@ const serverFieldMap: Record<string, keyof FormValues> = {
 export function RegisterPage() {
   const { register: registerAccount } = useAuth()
   const navigate = useNavigate()
+  // Links from the landing page can preselect the account type, e.g. /register?as=DRIVER.
+  const [params] = useSearchParams()
+  const preselected = ACCOUNT_TYPES.find((t) => t.value === params.get("as"))?.value ?? "CUSTOMER"
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { accountType: "CUSTOMER", fullName: "", email: "", phone: "+250", password: "", alsoDriver: false } as Partial<FormValues>,
+    defaultValues: { accountType: preselected, fullName: "", email: "", phone: "+250", password: "", alsoDriver: false } as Partial<FormValues>,
   })
   const { errors, isSubmitting } = form.formState
   const accountType = form.watch("accountType")

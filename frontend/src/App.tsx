@@ -2,7 +2,7 @@ import { createBrowserRouter, RouterProvider } from "react-router"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ApiError } from "@/lib/api/client"
 import { AuthProvider } from "@/auth/auth-provider"
-import { HomeRedirect, RedirectIfSignedIn, RequireAuth } from "@/auth/guards"
+import { RedirectIfSignedIn, RequireAuth } from "@/auth/guards"
 import { ThemeProvider } from "@/components/theme/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -13,6 +13,7 @@ import { supplierRoutes } from "@/dashboards/material-supplier-dashboard/routes"
 import { transportCompanyRoutes } from "@/dashboards/transport-company-dashboard/routes"
 import { truckOwnerRoutes } from "@/dashboards/truck-owner-dashboard/routes"
 import { AccountPage } from "@/pages/account-page"
+import { LandingPage } from "@/pages/landing-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { RegisterPage } from "@/pages/register-page"
 import { SignInPage } from "@/pages/sign-in-page"
@@ -28,7 +29,7 @@ const queryClient = new QueryClient({
 })
 
 const router = createBrowserRouter([
-  { path: "/", element: <HomeRedirect /> },
+  { path: "/", element: <LandingPage /> },
   { path: "/sign-in", element: <RedirectIfSignedIn><SignInPage /></RedirectIfSignedIn> },
   { path: "/register", element: <RedirectIfSignedIn><RegisterPage /></RedirectIfSignedIn> },
   { path: "/account", element: <RequireAuth><AccountPage /></RequireAuth> },

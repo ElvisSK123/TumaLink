@@ -5,18 +5,23 @@ import { logger } from "./lib/logger.ts"
 import { prisma } from "./lib/prisma.ts"
 import { createTrackingServer } from "./modules/tracking/tracking.socket.ts"
 import { startPaymentPoller, stopPaymentPoller } from "./modules/payments/payments.service.ts"
+import { startDeliveryWorker, stopDeliveryWorker } from "./modules/notifications/delivery.worker.ts"
+import { emailProvider, smsProvider } from "./modules/notifications/channels/index.ts"
 
 const server = createServer(createApp())
 const io = createTrackingServer(server)
 startPaymentPoller()
+startDeliveryWorker()
 
 server.listen(env.PORT, () => {
+  logger.info({ email: emailProvider()?.name ?? "off", sms: smsProvider()?.name ?? "off" }, "notification channels")
   logger.info(`TumaLink API listening on http://localhost:${env.PORT} (docs: /api/docs)`)
 })
 
 async function shutdown(signal: string) {
   logger.info({ signal }, "shutting down")
   stopPaymentPoller()
+  stopDeliveryWorker()
   void io.close()
   server.close(async () => {
     await prisma.$disconnect()

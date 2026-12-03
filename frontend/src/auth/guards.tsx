@@ -29,9 +29,3 @@ export function RedirectIfSignedIn({ children }: { children: ReactNode }) {
   if (user) return <Navigate to={homePathFor(user)} replace />
   return children
 }
-
-export function HomeRedirect() {
-  const { status, user } = useAuth()
-  if (status === "loading") return <FullPageSpinner />
-  return <Navigate to={user ? homePathFor(user) : "/sign-in"} replace />
-}

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router"
-import { ArrowLeftRight, LogOut, UserRound } from "lucide-react"
+import { ArrowLeftRight, Globe, LogOut, UserRound } from "lucide-react"
 import { useAuth } from "@/auth/auth-provider"
 import { experiencesFor } from "@/auth/experiences"
 import { roleLabel } from "@/lib/format"
@@ -56,6 +56,12 @@ export function UserMenu() {
           <Link to="/account">
             <UserRound />
             Account settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/">
+            <Globe />
+            TumaLink home page
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem

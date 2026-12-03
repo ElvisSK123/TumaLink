@@ -158,6 +158,13 @@ enum NotificationChannel {
   PUSH
 }
 
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+}
+
 enum DisputeStatus {
   OPEN
   IN_REVIEW
@@ -211,38 +218,42 @@ model Location {
 // ───────────────────────────── Identity ─────────────────────────────
 
 model User {
-  id                String          @id @default(uuid()) @db.Uuid
-  email             String          @unique
-  phone             String?         @unique
-  passwordHash      String
-  fullName          String
-  status            UserStatus      @default(ACTIVE)
-  locale            String          @default("en")
-  countryCode       String          @default("RW") @db.Char(2)
-  country           Country         @relation(fields: [countryCode], references: [code])
-  emailVerifiedAt   DateTime?
-  phoneVerifiedAt   DateTime?
-  lastLoginAt       DateTime?
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  roles             UserRole[]
-  refreshTokens     RefreshToken[]
-  memberships       CompanyMember[]
-  driverProfile     Driver?
-  bookings          Booking[]       @relation("CustomerBookings")
-  payments          Payment[]
-  notifications     Notification[]
-  reviewsWritten    Review[]
-  disputesRaised    Dispute[]       @relation("DisputeRaisedBy")
-  disputesResolved  Dispute[]       @relation("DisputeResolvedBy")
-  documentsUploaded Document[]      @relation("DocumentUploadedBy")
-  documentsReviewed Document[]      @relation("DocumentReviewedBy")
-  documentsOwned    Document[]      @relation("DocumentUser")
-  companiesVerified Company[]       @relation("CompanyVerifiedBy")
-  auditLogs         AuditLog[]
-  trackingEvents    TrackingEvent[]
-  paymentsConfirmed Payment[]       @relation("PaymentConfirmedBy")
-  ledgerRecorded    LedgerEntry[]   @relation("LedgerRecordedBy")
+  id                     String                 @id @default(uuid()) @db.Uuid
+  email                  String                 @unique
+  phone                  String?                @unique
+  passwordHash           String
+  fullName               String
+  status                 UserStatus             @default(ACTIVE)
+  locale                 String                 @default("en")
+  countryCode            String                 @default("RW") @db.Char(2)
+  country                Country                @relation(fields: [countryCode], references: [code])
+  emailVerifiedAt        DateTime?
+  phoneVerifiedAt        DateTime?
+  lastLoginAt            DateTime?
+  /// Notification preferences (in-app notifications are always on)
+  emailNotifications     Boolean                @default(true)
+  smsNotifications       Boolean                @default(true)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  roles                  UserRole[]
+  refreshTokens          RefreshToken[]
+  memberships            CompanyMember[]
+  driverProfile          Driver?
+  bookings               Booking[]              @relation("CustomerBookings")
+  payments               Payment[]
+  notifications          Notification[]
+  notificationDeliveries NotificationDelivery[]
+  reviewsWritten         Review[]
+  disputesRaised         Dispute[]              @relation("DisputeRaisedBy")
+  disputesResolved       Dispute[]              @relation("DisputeResolvedBy")
+  documentsUploaded      Document[]             @relation("DocumentUploadedBy")
+  documentsReviewed      Document[]             @relation("DocumentReviewedBy")
+  documentsOwned         Document[]             @relation("DocumentUser")
+  companiesVerified      Company[]              @relation("CompanyVerifiedBy")
+  auditLogs              AuditLog[]
+  trackingEvents         TrackingEvent[]
+  paymentsConfirmed      Payment[]              @relation("PaymentConfirmedBy")
+  ledgerRecorded         LedgerEntry[]          @relation("LedgerRecordedBy")
 
   @@index([status])
   @@index([createdAt])
@@ -712,16 +723,17 @@ model Document {
 }
 
 model Notification {
-  id        String              @id @default(uuid()) @db.Uuid
-  userId    String              @db.Uuid
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  channel   NotificationChannel @default(IN_APP)
-  type      String // e.g. company.verified
-  title     String
-  body      String
-  data      Json?
-  readAt    DateTime?
-  createdAt DateTime            @default(now())
+  id         String                 @id @default(uuid()) @db.Uuid
+  userId     String                 @db.Uuid
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel    NotificationChannel    @default(IN_APP)
+  type       String // e.g. company.verified
+  title      String
+  body       String
+  data       Json?
+  readAt     DateTime?
+  createdAt  DateTime               @default(now())
+  deliveries NotificationDelivery[]
 
   @@index([userId, readAt, createdAt])
 }
@@ -777,4 +789,28 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
   @@index([createdAt])
+}
+
+/// Outbox for email/SMS: every message is recorded, sent by a background worker, retried, never silently lost.
+model NotificationDelivery {
+  id                String              @id @default(uuid()) @db.Uuid
+  notificationId    String?             @db.Uuid
+  notification      Notification?       @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  userId            String              @db.Uuid
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel           NotificationChannel
+  recipient         String // email address or phone number at the time of sending
+  subject           String?
+  body              String
+  status            DeliveryStatus      @default(QUEUED)
+  attempts          Int                 @default(0)
+  nextAttemptAt     DateTime            @default(now())
+  lastError         String?
+  provider          String?
+  providerMessageId String?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
 }

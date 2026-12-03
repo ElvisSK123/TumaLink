@@ -4,6 +4,7 @@ import { z } from "zod"
 import { Link } from "react-router"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "@/auth/auth-provider"
 import { homePathFor } from "@/auth/experiences"
 import { api } from "@/lib/api/client"
@@ -14,8 +15,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/shared/field"
 import { PageHeader } from "@/components/shared/page-header"
+import { BackHomeButton } from "@/components/layout/back-home-button"
 import { BrandWordmark } from "@/components/layout/brand-logo"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
+import { NotificationSettingsCard } from "@/features/notifications/notification-settings"
 
 const schema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name"),
@@ -24,6 +27,7 @@ const schema = z.object({
 
 export function AccountPage() {
   const { user, reload } = useAuth()
+  const qc = useQueryClient()
   const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), values: { fullName: user?.fullName ?? "", phone: user?.phone ?? "" } })
   if (!user) return null
   const { errors, isSubmitting, isDirty } = form.formState
@@ -31,8 +35,13 @@ export function AccountPage() {
   return (
     <div className="min-h-svh bg-background">
       <header className="flex h-14 items-center justify-between border-b px-4 md:px-8">
-        <BrandWordmark className="h-4" />
-        <ThemeToggle />
+        <Link to="/" aria-label="TumaLink home page" className="rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+          <BrandWordmark className="h-4" />
+        </Link>
+        <div className="flex items-center gap-1">
+          <BackHomeButton />
+          <ThemeToggle />
+        </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-6 px-4 py-8">
         <Button variant="ghost" size="sm" asChild className="-ml-2">
@@ -54,6 +63,7 @@ export function AccountPage() {
                 try {
                   await api("/users/me", { method: "PATCH", body: values })
                   await reload()
+                  void qc.invalidateQueries({ queryKey: ["notification-settings"] })
                   toast.success("Profile saved")
                 } catch (err) {
                   handleFormError(err, form.setError)
@@ -75,6 +85,7 @@ export function AccountPage() {
             </form>
           </CardContent>
         </Card>
+        <NotificationSettingsCard />
       </main>
     </div>
   )

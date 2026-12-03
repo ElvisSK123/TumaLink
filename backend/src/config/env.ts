@@ -49,6 +49,20 @@ const schema = z.object({
   STORAGE_REGION: z.string().default("auto"),
   STORAGE_ACCESS_KEY_ID: z.string().optional(),
   STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
+  // Email and SMS notifications. Leave the provider unset ("none") and those channels stay off:
+  // messages are recorded as skipped, never reported as sent.
+  /** Web app address used for links in emails. */
+  PUBLIC_WEB_URL: z.string().url().default("http://localhost:5180"),
+  EMAIL_PROVIDER: z.enum(["resend", "none"]).default("none"),
+  RESEND_API_KEY: z.string().optional(),
+  /** e.g. "TumaLink <notifications@yourdomain.rw>" — the domain must be verified in Resend. */
+  EMAIL_FROM: z.string().optional(),
+  SMS_PROVIDER: z.enum(["africastalking", "none"]).default("none"),
+  AT_BASE_URL: z.string().url().default("https://api.africastalking.com"), // sandbox: https://api.sandbox.africastalking.com
+  AT_USERNAME: z.string().optional(), // "sandbox" for the sandbox
+  AT_API_KEY: z.string().optional(),
+  /** Registered alphanumeric sender ID, e.g. TUMALINK. Optional; without it the shared short code is used. */
+  AT_SENDER_ID: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 })
 

@@ -23,7 +23,7 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: {
     title: "TumaLink API",
-    version: "0.5.0",
+    version: "0.6.0",
     description:
       "Transport & logistics platform API. Authenticate with POST /api/v1/auth/login; send the access token as `Authorization: Bearer`. The refresh token is an httpOnly cookie scoped to /api/v1/auth. Live tracking: Socket.IO at /socket.io with auth.token = access token; events trip:watch, fleet:watch, location:update → trip:location, trip:status.",
   },
@@ -61,6 +61,10 @@ export const openApiDocument = {
     "/auth/me": { get: op("Auth", "Current user, roles, permissions, companies") },
     "/reference": { get: op("Reference", "Countries, vehicle categories, services and materials", {}, false) },
     "/users/me": { patch: op("Users", "Update your name, phone or language", body({ fullName: { type: "string" }, phone: { type: "string" }, locale: { enum: ["en", "fr", "rw", "sw"] } })) },
+    "/users/me/notification-settings": {
+      get: op("Users", "Your email/SMS notification switches, whether each channel is set up, and your 10 most recent messages"),
+      patch: op("Users", "Turn email or SMS notifications on or off", body({ email: { type: "boolean" }, sms: { type: "boolean" } })),
+    },
     "/companies/mine": { get: op("Companies", "Companies you belong to") },
     "/companies/{companyId}": {
       patch: op("Companies", "Update company contact details", {

@@ -16,6 +16,9 @@ export default defineConfig({
       // Never point tests at the development database.
       DATABASE_URL: testDb || "postgresql://unused:unused@localhost:1/unused",
       JWT_ACCESS_SECRET: "test-secret-that-is-at-least-32-characters-long",
+      // Tests never send real email or SMS, even if keys are in .env. Tests that need a sender use fakes.
+      EMAIL_PROVIDER: "none",
+      SMS_PROVIDER: "none",
     },
   },
 })

@@ -65,7 +65,7 @@ Each backend module owns its `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `
 | freight / materials / moving | division-specific booking rules and pricing | **done** (booking forms and rules) |
 | maps, tracking | Mapbox behind a MapsProvider interface (search, reverse, routes, ETA); Socket.IO live location with per-trip permissions | **done** |
 | payments | provider interface (MTN MoMo Collections, Airtel Money off until approved), bank transfer with finance confirmation, ledger, commission split on completion, payouts and refunds recorded by finance | **done** (automatic payouts later) |
-| notifications | in-app now; email/SMS/push behind provider interfaces | later |
+| notifications | in-app; email (Resend) and SMS (Africa's Talking) behind `EmailProvider`/`SmsProvider`, transactional outbox (`NotificationDelivery`) sent by an in-process worker with retries; per-user email/SMS switches; push later | **done** (live sending untested) |
 | documents | uploads checked by content, StorageProvider (local disk / R2 / S3), per-record permissions, admin review in verification | **done** (R2/S3 untested) |
 | reviews, disputes, reports | ratings, dispute handling, exports | later |
 
@@ -131,8 +131,8 @@ Bookings, quotations, trips, payments and ledger tables are in the schema now, s
 | Airtel Money | collections & disbursements | `AIRTEL_*` (client id/secret, environment) | same |
 | Bank payments | transfers | depends on chosen bank/aggregator | same |
 | Cloudflare R2 / AWS S3 | documents, photos, proof of delivery | `STORAGE_*` (bucket, endpoint, keys) | uploads disabled |
-| Email (e.g. Resend, SES) | notifications | `EMAIL_*` | in-app only |
-| SMS (e.g. Africa's Talking) | notifications, OTP | `SMS_*` | in-app only |
+| Email (Resend) | notifications | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_WEB_URL` | in-app only; email copies recorded as "not sent" |
+| SMS (Africa's Talking) | notifications (OTP later) | `SMS_PROVIDER`, `AT_BASE_URL`, `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID` | in-app only; SMS copies recorded as "not sent" |
 | Sentry | error monitoring | `SENTRY_DSN` | errors only in logs |
 
 Each integration sits behind an interface (`MapsProvider`, `PaymentProvider`, `StorageProvider`, `NotificationChannel`). The rule from the brief applies: **a payment is only "succeeded" after the provider confirms it** (callback or status query). Never on the client's say-so.

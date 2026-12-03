@@ -3,6 +3,7 @@ import { motion } from "framer-motion"
 import { Separator } from "@/components/ui/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { AppSidebar } from "./app-sidebar"
+import { BackHomeButton } from "./back-home-button"
 import { BrandWordmark } from "./brand-logo"
 import type { NavGroup } from "./nav-types"
 import { NotificationsMenu } from "./notifications-menu"
@@ -31,6 +32,7 @@ export function DashboardShell({ basePath, title, groups, sidebarFooter }: { bas
             {current && <span className="font-medium text-foreground">{current.title}</span>}
           </p>
           <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+            <BackHomeButton className="max-sm:px-2 max-sm:[&>span]:sr-only" />
             <NotificationsMenu />
             <ThemeToggle />
             <UserMenu />

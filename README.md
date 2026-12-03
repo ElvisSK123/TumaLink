@@ -102,11 +102,28 @@ Companies, vehicles and drivers upload their papers (RDB registration, carte jau
   ```
   (Amazon S3 works the same: leave `STORAGE_ENDPOINT` empty and set the bucket's region.) The R2/S3 path isn't tested yet; local storage is.
 
+## Email and SMS notifications
+
+Every notification appears in the app (bell icon). Important ones are also sent by email and, for things that need attention soon (quotes, payments, driver assigned, deliveries, payouts), by SMS. Users switch email and SMS on or off in **Account settings**, where they also see their recent messages and whether each was sent.
+
+* Messages are written to an outbox in the same database transaction as the action, and a background worker in the API sends them, retrying up to 5 times (after 1, 5, 15 and 60 minutes). If the action is rolled back, nothing is sent.
+* While a channel isn't set up, its messages are recorded as **Not sent**. Nothing pretends to have been delivered.
+* **Email (Resend):** create an account at resend.com, verify your domain, create an API key, then set in `backend/.env`:
+  ```
+  EMAIL_PROVIDER=resend
+  RESEND_API_KEY=re_…
+  EMAIL_FROM=TumaLink <notifications@your-domain.rw>
+  ```
+* **SMS (Africa's Talking):** for the sandbox, use `SMS_PROVIDER=africastalking`, `AT_BASE_URL=https://api.sandbox.africastalking.com`, `AT_USERNAME=sandbox` and the sandbox API key, and watch messages in their simulator. For live SMS in Rwanda, use your live username and API key with `AT_BASE_URL=https://api.africastalking.com`, and optionally a registered sender ID in `AT_SENDER_ID`.
+* Restart the API after changing these. The startup log shows `notification channels` with which ones are on. Tests never send real messages.
+
 ## What works today
 
 | Experience | URL | Features |
 |---|---|---|
+| Landing page | `/` | Public page: services, how a booking works, partner sign-up links (`/register?as=DRIVER` etc. preselects the account type). Signed-in visitors get an "Open dashboard" button |
 | Sign up / sign in | `/register`, `/sign-in` | Five account types, validated forms, secure sessions |
+| Account settings | `/account` | Name and phone; email and SMS notification switches with recent messages and their delivery status |
 | Customer | `/customer` | Request Freight, Materials or Moving with map search and route preview; compare and accept quotations; pay by MoMo or bank; receipts; follow the truck live; confirm delivery; cancel (refund if paid) |
 | Transport company | `/company` | Booking requests and quotations, dispatch of paid jobs, live fleet map, earnings and payouts, fleet, drivers, company profile |
 | Truck owner | `/owner` | Same work and fleet tools, owner-focused overview, can drive own truck |
@@ -128,4 +145,4 @@ set DATABASE_URL=<your TEST_DATABASE_URL> && npm run db:deploy -w @tumalink/api 
 
 ## Not built yet (next rounds)
 
-Payments (MTN MoMo, Airtel Money, bank), document uploads (R2/S3), email/SMS, Redis + BullMQ jobs, Docker, CI/CD and Playwright tests. Their configuration keys are listed in `backend/.env.example`.
+Live tests of MTN MoMo, Airtel Money, R2/S3, Resend and Africa's Talking (need accounts and keys), push notifications, Redis + BullMQ jobs, Docker, CI/CD and Playwright tests. Their configuration keys are listed in `backend/.env.example`.
