@@ -1,0 +1,131 @@
+# TumaLink
+
+Transport and logistics platform for Rwanda and East Africa: **Freight**, **Materials** and **Moving** on one system.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, database relationships and integration plan.
+
+```
+frontend/   React + Vite + Tailwind v4 + shadcn/ui web app
+            frontend/src/dashboards/ has one folder per role: customer, transport company,
+            truck owner, driver app, material supplier, admin/founder
+backend/    Node.js + Express REST API
+database/   PostgreSQL schema (Prisma), migrations and reference-data seed
+postman/    Postman collection for every API module
+```
+
+## First-time setup (Windows, local PostgreSQL)
+
+1. **Install dependencies** (from the repo root):
+   ```
+   npm install
+   ```
+2. **Create the database.** Open *SQL Shell (psql)* or pgAdmin as the `postgres` user and run, choosing your own password:
+   ```sql
+   CREATE USER tumalink WITH PASSWORD 'choose-a-password';
+   CREATE DATABASE tumalink OWNER tumalink;
+   CREATE DATABASE tumalink_test OWNER tumalink;  -- optional, for integration tests
+   ```
+3. **Configure the API.** `backend/.env` already has a freshly generated `JWT_ACCESS_SECRET`. Put your password into `DATABASE_URL` (and `TEST_DATABASE_URL` if you created the test database):
+   ```
+   DATABASE_URL=postgresql://tumalink:choose-a-password@localhost:5432/tumalink?schema=public
+   ```
+4. **Create the tables and reference data:**
+   ```
+   npm run db:migrate -w @tumalink/api -- --name init
+   npm run db:seed -w @tumalink/api
+   ```
+5. **Create the founder / administrator account** (asks for name, email and password in the terminal):
+   ```
+   npm run create-admin -w @tumalink/api
+   ```
+6. **Run both apps** (two terminals):
+   ```
+   npm run dev:api     # http://localhost:4000 · docs at /api/docs
+   npm run dev:web     # http://localhost:5180
+   ```
+
+## Maps (Mapbox)
+
+Address search, pinned addresses, route distance and driving time, ETAs and map display use Mapbox. Without tokens the app still works: addresses are typed, and no distance or ETA is shown (never estimated).
+
+1. Create a free account at mapbox.com → **Tokens**.
+2. **Server token** for address search and routes: create a token with the default public scopes and no URL restriction. Put it in `backend/.env`:
+   ```
+   MAPS_PROVIDER=mapbox
+   MAPBOX_ACCESS_TOKEN=pk.…
+   ```
+3. **Browser token** for showing maps: create a second public token and add **URL restrictions** (`http://localhost:5180` now, your real domain later). Put it in `frontend/.env`:
+   ```
+   VITE_MAPBOX_TOKEN=pk.…
+   ```
+4. Restart `npm run dev:api` and `npm run dev:web`.
+
+> **No payment method on Mapbox yet?** Mapbox only allows URL-restricted tokens after a card is added. For development you can use the **Default public token** in both files. Before going live, add a payment method, create a separate URL-restricted browser token, and rotate the default token.
+
+> **Address search coverage:** Mapbox geocoding finds streets, neighbourhoods, sectors and districts well, but not individual shops or landmarks (e.g. a market). Users can pick the area and type the exact building in the address field.
+
+Live tracking uses Socket.IO on the same API server; drivers share location from the driver app (browser GPS; it needs HTTPS in production).
+
+## Payments
+
+Customers pay **after accepting a quotation and before dispatch**; transporters can dispatch only paid bookings. A payment counts as paid **only** when MTN confirms it (status checked with MTN — callbacks are never trusted on their own) or when finance confirms a bank transfer against the bank statement. On delivery confirmation the money is split: commission → platform revenue, the rest → owed to the transporter (and supplier for materials). Finance records payouts and refunds after sending the money (automatic MoMo payouts come later).
+
+**MTN MoMo (sandbox, free, no real money)**
+1. Sign up at **https://momodeveloper.mtn.com**, open **Products → Collections → Subscribe**.
+2. In **Profile → Subscriptions**, copy the Collections **Primary key** into `backend/.env`:
+   ```
+   MTN_MOMO_SUBSCRIPTION_KEY=...
+   ```
+3. Run `npm run momo:sandbox -w @tumalink/api`. It creates the sandbox API user and key and saves them. Restart the API.
+4. The sandbox only accepts EUR (`MTN_MOMO_CURRENCY=EUR`); any phone number is approved automatically. The payment screen shows **Test mode**.
+
+**MTN MoMo (production)** — get Collections credentials from MTN Rwanda (MoMo API for business), set `MTN_MOMO_ENVIRONMENT` to the target MTN gives you (e.g. `mtnrwanda`), `MTN_MOMO_BASE_URL=https://proxy.momoapi.mtn.com`, the API user/key, remove `MTN_MOMO_CURRENCY`, and set `PUBLIC_API_URL` so MTN can send callbacks.
+
+**Bank transfer** — fill `BANK_NAME`, `BANK_ACCOUNT_NAME`, `BANK_ACCOUNT_NUMBER` (and `BANK_SWIFT`) in `backend/.env`. Customers get the details and a payment reference; finance confirms in **Admin → Finance** after seeing the transfer on the statement.
+
+**Airtel Money** — implemented to Airtel's Open API but untested; it stays off until `AIRTEL_CLIENT_ID`/`AIRTEL_CLIENT_SECRET` from Airtel's developer portal are set.
+
+## Documents and photos
+
+Companies, vehicles and drivers upload their papers (RDB registration, carte jaune, insurance, transport authorization, licence, ID); customers add item photos; drivers add delivery photos. Admins open and accept/reject each paper in **Admin → Verification**, where missing required papers are flagged.
+
+* Only PDF, JPEG, PNG and WebP up to 10 MB, checked by the file's actual content (not its name).
+* Files are never public: they're served through the API after a permission check (or, with R2/S3, via 5-minute links).
+* **Development:** `STORAGE_PROVIDER=local` keeps files in `backend/uploads` (git-ignored).
+* **Production (Cloudflare R2):** create a private bucket and an R2 API token, then set in `backend/.env`:
+  ```
+  STORAGE_PROVIDER=s3
+  STORAGE_BUCKET=tumalink-documents
+  STORAGE_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+  STORAGE_REGION=auto
+  STORAGE_ACCESS_KEY_ID=…
+  STORAGE_SECRET_ACCESS_KEY=…
+  ```
+  (Amazon S3 works the same: leave `STORAGE_ENDPOINT` empty and set the bucket's region.) The R2/S3 path isn't tested yet; local storage is.
+
+## What works today
+
+| Experience | URL | Features |
+|---|---|---|
+| Sign up / sign in | `/register`, `/sign-in` | Five account types, validated forms, secure sessions |
+| Customer | `/customer` | Request Freight, Materials or Moving with map search and route preview; compare and accept quotations; pay by MoMo or bank; receipts; follow the truck live; confirm delivery; cancel (refund if paid) |
+| Transport company | `/company` | Booking requests and quotations, dispatch of paid jobs, live fleet map, earnings and payouts, fleet, drivers, company profile |
+| Truck owner | `/owner` | Same work and fleet tools, owner-focused overview, can drive own truck |
+| Driver | `/driver` | Availability, assigned trips with step-by-step progress, live location sharing, one-tap navigation, licence |
+| Material supplier | `/supplier` | Incoming material orders, price list, earnings and payouts, business profile |
+| Administrator | `/admin` | Live analytics, all bookings, finance (bank confirmations, refunds, payouts), verification queue, users, audit log |
+
+All figures come from the database. A new installation shows empty states until real activity exists.
+
+## Tests
+
+```
+npm test
+```
+Unit tests always run. HTTP integration tests run when `TEST_DATABASE_URL` is set and that database has been migrated and seeded:
+```
+set DATABASE_URL=<your TEST_DATABASE_URL> && npm run db:deploy -w @tumalink/api && npm run db:seed -w @tumalink/api
+```
+
+## Not built yet (next rounds)
+
+Payments (MTN MoMo, Airtel Money, bank), document uploads (R2/S3), email/SMS, Redis + BullMQ jobs, Docker, CI/CD and Playwright tests. Their configuration keys are listed in `backend/.env.example`.

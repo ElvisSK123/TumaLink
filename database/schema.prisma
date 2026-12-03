@@ -1,0 +1,780 @@
+// TumaLink database schema — PostgreSQL via Prisma.
+// Money: Decimal(18,2) + currencyCode. Timestamps: UTC.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../backend/src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Division {
+  FREIGHT
+  MATERIALS
+  MOVING
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum CompanyType {
+  TRANSPORT_COMPANY
+  OWNER_OPERATOR
+  MATERIAL_SUPPLIER
+}
+
+enum CompanyMemberRole {
+  OWNER
+  MANAGER
+  DISPATCHER
+}
+
+enum VerificationStatus {
+  UNSUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum VehicleAvailability {
+  AVAILABLE
+  ON_TRIP
+  MAINTENANCE
+  INACTIVE
+}
+
+enum DriverStatus {
+  AVAILABLE
+  ON_TRIP
+  OFF_DUTY
+}
+
+enum MaterialUnit {
+  CUBIC_METRE
+  TONNE
+  TRUCKLOAD
+}
+
+enum LoadType {
+  FULL_TRUCKLOAD
+  PARTIAL_TRUCKLOAD
+}
+
+enum BookingStatus {
+  PENDING
+  AWAITING_QUOTES
+  QUOTED
+  CONFIRMED
+  DRIVER_ASSIGNED
+  IN_TRANSIT
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum QuotationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum TripStatus {
+  SCHEDULED
+  EN_ROUTE_TO_PICKUP
+  LOADING
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum TrackingEventType {
+  STATUS_CHANGE
+  LOCATION
+  NOTE
+}
+
+enum PaymentProvider {
+  MTN_MOMO
+  AIRTEL_MONEY
+  BANK_TRANSFER
+  CARD
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum LedgerEntryType {
+  CUSTOMER_PAYMENT
+  TRANSPORTER_EARNING
+  SUPPLIER_EARNING
+  PLATFORM_COMMISSION
+  REFUND
+  PAYOUT
+}
+
+enum DocumentType {
+  NATIONAL_ID
+  DRIVING_LICENCE
+  COMPANY_REGISTRATION
+  TAX_CERTIFICATE
+  VEHICLE_REGISTRATION
+  VEHICLE_INSURANCE
+  TRANSPORT_AUTHORIZATION
+  VEHICLE_PHOTO
+  ITEM_PHOTO
+  DELIVERY_PHOTO
+  PROOF_OF_DELIVERY
+  INVOICE
+  OTHER
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum DisputeStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+// ──────────────────────── Geography & money ────────────────────────
+
+model Currency {
+  code       String    @id @db.Char(3) // ISO 4217
+  name       String
+  minorUnits Int       @default(0)
+  countries  Country[]
+}
+
+model Country {
+  code            String           @id @db.Char(2) // ISO 3166-1 alpha-2
+  name            String
+  currencyCode    String           @db.Char(3)
+  currency        Currency         @relation(fields: [currencyCode], references: [code])
+  timeZone        String // IANA, e.g. Africa/Kigali
+  phonePrefix     String
+  defaultLocale   String           @default("en")
+  isActive        Boolean          @default(false) // markets where TumaLink operates
+  users           User[]
+  companies       Company[]
+  locations       Location[]
+  commissionRules CommissionRule[]
+}
+
+model Location {
+  id          String    @id @default(uuid()) @db.Uuid
+  label       String?
+  addressLine String
+  city        String?
+  district    String?
+  countryCode String    @db.Char(2)
+  country     Country   @relation(fields: [countryCode], references: [code])
+  latitude    Decimal?  @db.Decimal(9, 6)
+  longitude   Decimal?  @db.Decimal(9, 6)
+  placeId     String? // provider place reference, if geocoded
+  createdAt   DateTime  @default(now())
+  pickups     Booking[] @relation("BookingPickup")
+  dropoffs    Booking[] @relation("BookingDropoff")
+  companies   Company[]
+
+  @@index([countryCode, city])
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+model User {
+  id                String          @id @default(uuid()) @db.Uuid
+  email             String          @unique
+  phone             String?         @unique
+  passwordHash      String
+  fullName          String
+  status            UserStatus      @default(ACTIVE)
+  locale            String          @default("en")
+  countryCode       String          @default("RW") @db.Char(2)
+  country           Country         @relation(fields: [countryCode], references: [code])
+  emailVerifiedAt   DateTime?
+  phoneVerifiedAt   DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  roles             UserRole[]
+  refreshTokens     RefreshToken[]
+  memberships       CompanyMember[]
+  driverProfile     Driver?
+  bookings          Booking[]       @relation("CustomerBookings")
+  payments          Payment[]
+  notifications     Notification[]
+  reviewsWritten    Review[]
+  disputesRaised    Dispute[]       @relation("DisputeRaisedBy")
+  disputesResolved  Dispute[]       @relation("DisputeResolvedBy")
+  documentsUploaded Document[]      @relation("DocumentUploadedBy")
+  documentsReviewed Document[]      @relation("DocumentReviewedBy")
+  documentsOwned    Document[]      @relation("DocumentUser")
+  companiesVerified Company[]       @relation("CompanyVerifiedBy")
+  auditLogs         AuditLog[]
+  trackingEvents    TrackingEvent[]
+  paymentsConfirmed Payment[]       @relation("PaymentConfirmedBy")
+  ledgerRecorded    LedgerEntry[]   @relation("LedgerRecordedBy")
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique // e.g. CUSTOMER, PLATFORM_ADMIN
+  name        String
+  description String?
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique // e.g. vehicles:manage
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  roleId    String   @db.Uuid
+  companyId String?  @db.Uuid // scope: role held within this company
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, roleId, companyId])
+  @@index([roleId])
+  @@index([companyId])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique // SHA-256 of the opaque token; the token itself is never stored
+  familyId   String    @db.Uuid // all rotations of one sign-in share a family
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedAt DateTime?
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+// ───────────────────────────── Companies ─────────────────────────────
+
+model Company {
+  id                 String             @id @default(uuid()) @db.Uuid
+  type               CompanyType
+  legalName          String
+  tradingName        String?
+  registrationNumber String? // RDB / TIN
+  countryCode        String             @db.Char(2)
+  country            Country            @relation(fields: [countryCode], references: [code])
+  phone              String
+  email              String?
+  addressId          String?            @db.Uuid
+  address            Location?          @relation(fields: [addressId], references: [id])
+  verificationStatus VerificationStatus @default(PENDING)
+  verificationNote   String?
+  verifiedAt         DateTime?
+  verifiedById       String?            @db.Uuid
+  verifiedBy         User?              @relation("CompanyVerifiedBy", fields: [verifiedById], references: [id])
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  members            CompanyMember[]
+  userRoles          UserRole[]
+  vehicles           Vehicle[]
+  drivers            Driver[]
+  supplierMaterials  SupplierMaterial[]
+  quotations         Quotation[]
+  trips              Trip[]
+  suppliedBookings   Booking[]          @relation("BookingSupplier")
+  ledgerEntries      LedgerEntry[]
+  reviewsReceived    Review[]
+  documents          Document[]
+
+  @@unique([countryCode, registrationNumber])
+  @@index([type, verificationStatus])
+}
+
+model CompanyMember {
+  companyId String            @db.Uuid
+  userId    String            @db.Uuid
+  role      CompanyMemberRole
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime          @default(now())
+
+  @@id([companyId, userId])
+  @@index([userId])
+}
+
+// ─────────────────────────── Fleet & drivers ───────────────────────────
+
+model VehicleCategory {
+  id            String     @id @default(uuid()) @db.Uuid
+  key           String     @unique // SEMI_TRAILER, TIPPER, ...
+  name          String
+  description   String?
+  minCapacityKg Int
+  maxCapacityKg Int
+  divisions     Division[]
+  sortOrder     Int        @default(0)
+  vehicles      Vehicle[]
+  bookings      Booking[]
+}
+
+model Vehicle {
+  id                     String              @id @default(uuid()) @db.Uuid
+  companyId              String              @db.Uuid
+  company                Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  categoryId             String              @db.Uuid
+  category               VehicleCategory     @relation(fields: [categoryId], references: [id])
+  registrationNumber     String
+  registrationCountry    String              @default("RW") @db.Char(2)
+  make                   String
+  model                  String
+  manufactureYear        Int
+  capacityKg             Int
+  volumeM3               Decimal?            @db.Decimal(8, 2)
+  availability           VehicleAvailability @default(AVAILABLE)
+  verificationStatus     VerificationStatus  @default(PENDING)
+  verificationNote       String?
+  insuranceProvider      String?
+  insurancePolicyNumber  String?
+  insuranceExpiresAt     DateTime?
+  transportAuthorization String?
+  authorizationExpiresAt DateTime?
+  assignedDriverId       String?             @unique @db.Uuid
+  assignedDriver         Driver?             @relation("AssignedVehicle", fields: [assignedDriverId], references: [id], onDelete: SetNull)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  trips                  Trip[]
+  quotations             Quotation[]
+  documents              Document[]
+
+  @@unique([registrationCountry, registrationNumber])
+  @@index([companyId])
+  @@index([categoryId, availability, verificationStatus])
+}
+
+model Driver {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @unique @db.Uuid
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId          String?            @db.Uuid
+  company            Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  nationalIdNumber   String?
+  licenceNumber      String
+  licenceCountry     String             @default("RW") @db.Char(2)
+  licenceCategories  String[] // e.g. ["C", "CE"]
+  licenceExpiresAt   DateTime
+  status             DriverStatus       @default(OFF_DUTY)
+  verificationStatus VerificationStatus @default(PENDING)
+  verificationNote   String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  assignedVehicle    Vehicle?           @relation("AssignedVehicle")
+  trips              Trip[]
+  reviewsReceived    Review[]
+  documents          Document[]
+
+  @@unique([licenceCountry, licenceNumber])
+  @@index([companyId, status])
+}
+
+// ───────────────────────── Services & materials ─────────────────────────
+
+model Service {
+  id          String    @id @default(uuid()) @db.Uuid
+  key         String    @unique // FREIGHT_FTL, MATERIALS_DELIVERY, MOVING_HOUSE, ...
+  division    Division
+  name        String
+  description String?
+  isActive    Boolean   @default(true)
+  bookings    Booking[]
+
+  @@index([division])
+}
+
+model Material {
+  id          String             @id @default(uuid()) @db.Uuid
+  key         String             @unique // SAND, GRAVEL, ...
+  name        String
+  defaultUnit MaterialUnit       @default(CUBIC_METRE)
+  isActive    Boolean            @default(true)
+  suppliers   SupplierMaterial[]
+  bookings    Booking[]
+}
+
+model SupplierMaterial {
+  id           String       @id @default(uuid()) @db.Uuid
+  companyId    String       @db.Uuid
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  materialId   String       @db.Uuid
+  material     Material     @relation(fields: [materialId], references: [id])
+  unit         MaterialUnit
+  pricePerUnit Decimal      @db.Decimal(18, 2)
+  currencyCode String       @db.Char(3)
+  minimumOrder Decimal      @default(1) @db.Decimal(10, 2)
+  isAvailable  Boolean      @default(true)
+  sourceSite   String? // quarry or yard name
+  updatedAt    DateTime     @updatedAt
+  createdAt    DateTime     @default(now())
+  bookings     Booking[]
+
+  @@unique([companyId, materialId, unit])
+  @@index([materialId, isAvailable])
+}
+
+model CommissionRule {
+  id            String    @id @default(uuid()) @db.Uuid
+  division      Division
+  countryCode   String    @db.Char(2)
+  country       Country   @relation(fields: [countryCode], references: [code])
+  ratePercent   Decimal   @db.Decimal(5, 2)
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+  note          String?
+  createdAt     DateTime  @default(now())
+
+  @@index([division, countryCode, effectiveFrom])
+}
+
+// ─────────────────────────── Bookings & trips ───────────────────────────
+
+model Booking {
+  id                       String            @id @default(uuid()) @db.Uuid
+  reference                String            @unique // TL-YYMM-000001, number from the booking_reference_seq sequence
+  division                 Division
+  serviceId                String            @db.Uuid
+  service                  Service           @relation(fields: [serviceId], references: [id])
+  customerId               String            @db.Uuid
+  customer                 User              @relation("CustomerBookings", fields: [customerId], references: [id])
+  status                   BookingStatus     @default(PENDING)
+  loadType                 LoadType?
+  pickupLocationId         String            @db.Uuid
+  pickupLocation           Location          @relation("BookingPickup", fields: [pickupLocationId], references: [id])
+  dropoffLocationId        String            @db.Uuid
+  dropoffLocation          Location          @relation("BookingDropoff", fields: [dropoffLocationId], references: [id])
+  scheduledFor             DateTime?
+  vehicleCategoryId        String?           @db.Uuid
+  vehicleCategory          VehicleCategory?  @relation(fields: [vehicleCategoryId], references: [id])
+  cargoDescription         String
+  weightKg                 Int?
+  volumeM3                 Decimal?          @db.Decimal(10, 2)
+  materialId               String?           @db.Uuid
+  material                 Material?         @relation(fields: [materialId], references: [id])
+  materialQuantity         Decimal?          @db.Decimal(10, 2)
+  materialUnit             MaterialUnit?
+  supplierCompanyId        String?           @db.Uuid
+  supplierCompany          Company?          @relation("BookingSupplier", fields: [supplierCompanyId], references: [id])
+  supplierMaterialId       String?           @db.Uuid
+  supplierMaterial         SupplierMaterial? @relation(fields: [supplierMaterialId], references: [id], onDelete: SetNull)
+  /// Supplier's unit price at the time of booking (snapshot, so later price changes don't alter the order)
+  materialUnitPrice        Decimal?          @db.Decimal(18, 2)
+  /// materialQuantity × materialUnitPrice, paid for the material itself (transport is quoted separately)
+  materialCost             Decimal?          @db.Decimal(18, 2)
+  pickupContactPhone       String?
+  dropoffContactPhone      String?
+  loadingHelpers           Int               @default(0)
+  estimatedDistanceKm      Decimal?          @db.Decimal(10, 2)
+  /// Driving time from the maps provider when both addresses have coordinates; null otherwise (never guessed)
+  estimatedDurationMinutes Int?
+  currencyCode             String            @db.Char(3)
+  agreedPrice              Decimal?          @db.Decimal(18, 2)
+  commissionAmount         Decimal?          @db.Decimal(18, 2)
+  notes                    String?
+  confirmedAt              DateTime?
+  /// Set once a payment for the full amount is confirmed; dispatch requires it
+  paidAt                   DateTime?
+  cancelledAt              DateTime?
+  cancellationReason       String?
+  completedAt              DateTime?
+  createdAt                DateTime          @default(now())
+  updatedAt                DateTime          @updatedAt
+  quotations               Quotation[]
+  trip                     Trip?
+  payments                 Payment[]
+  ledgerEntries            LedgerEntry[]
+  reviews                  Review[]
+  disputes                 Dispute[]
+  documents                Document[]
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([division, createdAt])
+  @@index([supplierCompanyId])
+}
+
+model Quotation {
+  id           String          @id @default(uuid()) @db.Uuid
+  bookingId    String          @db.Uuid
+  booking      Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  companyId    String          @db.Uuid
+  company      Company         @relation(fields: [companyId], references: [id])
+  vehicleId    String?         @db.Uuid
+  vehicle      Vehicle?        @relation(fields: [vehicleId], references: [id])
+  amount       Decimal         @db.Decimal(18, 2)
+  currencyCode String          @db.Char(3)
+  status       QuotationStatus @default(PENDING)
+  validUntil   DateTime
+  message      String?
+  isReturnLoad Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@unique([bookingId, companyId])
+  @@index([companyId, status])
+}
+
+model Trip {
+  id                String          @id @default(uuid()) @db.Uuid
+  bookingId         String          @unique @db.Uuid
+  booking           Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  companyId         String          @db.Uuid
+  company           Company         @relation(fields: [companyId], references: [id])
+  vehicleId         String          @db.Uuid
+  vehicle           Vehicle         @relation(fields: [vehicleId], references: [id])
+  driverId          String          @db.Uuid
+  driver            Driver          @relation(fields: [driverId], references: [id])
+  status            TripStatus      @default(SCHEDULED)
+  startedAt         DateTime?
+  pickedUpAt        DateTime?
+  deliveredAt       DateTime?
+  deliveredQuantity Decimal?        @db.Decimal(10, 2)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  events            TrackingEvent[]
+  documents         Document[]
+
+  @@index([driverId, status])
+  @@index([vehicleId, status])
+  @@index([companyId, status])
+}
+
+model TrackingEvent {
+  id             String            @id @default(uuid()) @db.Uuid
+  tripId         String            @db.Uuid
+  trip           Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  type           TrackingEventType
+  status         TripStatus?
+  latitude       Decimal?          @db.Decimal(9, 6)
+  longitude      Decimal?          @db.Decimal(9, 6)
+  accuracyMeters Int?
+  speedKph       Int?
+  heading        Int?
+  note           String?
+  recordedAt     DateTime          @default(now())
+  recordedById   String?           @db.Uuid
+  recordedBy     User?             @relation(fields: [recordedById], references: [id])
+
+  @@index([tripId, recordedAt])
+}
+
+// ───────────────────────────── Money ─────────────────────────────
+
+model Payment {
+  id                    String          @id @default(uuid()) @db.Uuid
+  bookingId             String          @db.Uuid
+  booking               Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payerId               String          @db.Uuid
+  payer                 User            @relation(fields: [payerId], references: [id])
+  /// Human reference shown on receipts and used as the bank-transfer reference: TLP-YYMM-000001
+  reference             String          @unique
+  provider              PaymentProvider
+  amount                Decimal         @db.Decimal(18, 2)
+  currencyCode          String          @db.Char(3)
+  status                PaymentStatus   @default(INITIATED)
+  providerReference     String?         @unique // our request id at the provider (MoMo X-Reference-Id)
+  providerTransactionId String? // provider's own transaction id once completed (MoMo financialTransactionId, bank ref)
+  payerAccount          String? // masked MSISDN / account
+  failureReason         String?
+  lastCheckedAt         DateTime?
+  confirmedAt           DateTime? // only set after provider (or, for bank, finance) confirmation
+  confirmedById         String?         @db.Uuid // finance user who confirmed a bank transfer
+  confirmedBy           User?           @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id])
+  confirmationNote      String?
+  refundedAt            DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  ledgerEntries         LedgerEntry[]
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+}
+
+/// Double-entry style ledger: every money movement is recorded here.
+model LedgerEntry {
+  id                String           @id @default(uuid()) @db.Uuid
+  type              LedgerEntryType
+  bookingId         String?          @db.Uuid
+  booking           Booking?         @relation(fields: [bookingId], references: [id])
+  paymentId         String?          @db.Uuid
+  payment           Payment?         @relation(fields: [paymentId], references: [id])
+  companyId         String?          @db.Uuid // beneficiary company (transporter/supplier)
+  company           Company?         @relation(fields: [companyId], references: [id])
+  amount            Decimal          @db.Decimal(18, 2) // always positive
+  currencyCode      String           @db.Char(3)
+  description       String?
+  /// Payouts/refunds: how the money was sent and the bank/MoMo transaction reference
+  method            PaymentProvider?
+  externalReference String?
+  recordedById      String?          @db.Uuid
+  recordedBy        User?            @relation("LedgerRecordedBy", fields: [recordedById], references: [id])
+  createdAt         DateTime         @default(now())
+
+  @@index([type, createdAt])
+  @@index([companyId, createdAt])
+  @@index([bookingId])
+}
+
+// ───────────────────────── Documents, notifications ─────────────────────────
+
+model Document {
+  id           String         @id @default(uuid()) @db.Uuid
+  type         DocumentType
+  status       DocumentStatus @default(PENDING)
+  storageKey   String         @unique
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  userId       String?        @db.Uuid
+  user         User?          @relation("DocumentUser", fields: [userId], references: [id], onDelete: Cascade)
+  companyId    String?        @db.Uuid
+  company      Company?       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vehicleId    String?        @db.Uuid
+  vehicle      Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driverId     String?        @db.Uuid
+  driver       Driver?        @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  bookingId    String?        @db.Uuid
+  booking      Booking?       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  tripId       String?        @db.Uuid
+  trip         Trip?          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime?
+  uploadedById String         @db.Uuid
+  uploadedBy   User           @relation("DocumentUploadedBy", fields: [uploadedById], references: [id])
+  reviewedById String?        @db.Uuid
+  reviewedBy   User?          @relation("DocumentReviewedBy", fields: [reviewedById], references: [id])
+  reviewNote   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([status, createdAt])
+  @@index([companyId])
+  @@index([vehicleId])
+  @@index([driverId])
+}
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   NotificationChannel @default(IN_APP)
+  type      String // e.g. company.verified
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model Review {
+  id              String   @id @default(uuid()) @db.Uuid
+  bookingId       String   @db.Uuid
+  booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  authorId        String   @db.Uuid
+  author          User     @relation(fields: [authorId], references: [id])
+  targetCompanyId String?  @db.Uuid
+  targetCompany   Company? @relation(fields: [targetCompanyId], references: [id])
+  targetDriverId  String?  @db.Uuid
+  targetDriver    Driver?  @relation(fields: [targetDriverId], references: [id])
+  rating          Int // 1..5, enforced in validation
+  comment         String?
+  createdAt       DateTime @default(now())
+
+  @@unique([bookingId, authorId])
+  @@index([targetCompanyId])
+  @@index([targetDriverId])
+}
+
+model Dispute {
+  id           String        @id @default(uuid()) @db.Uuid
+  bookingId    String        @db.Uuid
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  raisedById   String        @db.Uuid
+  raisedBy     User          @relation("DisputeRaisedBy", fields: [raisedById], references: [id])
+  reason       String
+  status       DisputeStatus @default(OPEN)
+  resolution   String?
+  resolvedById String?       @db.Uuid
+  resolvedBy   User?         @relation("DisputeResolvedBy", fields: [resolvedById], references: [id])
+  resolvedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // e.g. company.verify
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}

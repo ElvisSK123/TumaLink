@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "tumalink-api", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:api"], "port": 4000 },
+    { "name": "tumalink-web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:web"], "port": 5180 }
+  ]
+}

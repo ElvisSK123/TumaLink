@@ -1,0 +1,29 @@
+import { createServer } from "node:http"
+import { createApp } from "./app.ts"
+import { env } from "./config/env.ts"
+import { logger } from "./lib/logger.ts"
+import { prisma } from "./lib/prisma.ts"
+import { createTrackingServer } from "./modules/tracking/tracking.socket.ts"
+import { startPaymentPoller, stopPaymentPoller } from "./modules/payments/payments.service.ts"
+
+const server = createServer(createApp())
+const io = createTrackingServer(server)
+startPaymentPoller()
+
+server.listen(env.PORT, () => {
+  logger.info(`TumaLink API listening on http://localhost:${env.PORT} (docs: /api/docs)`)
+})
+
+async function shutdown(signal: string) {
+  logger.info({ signal }, "shutting down")
+  stopPaymentPoller()
+  void io.close()
+  server.close(async () => {
+    await prisma.$disconnect()
+    process.exit(0)
+  })
+  setTimeout(() => process.exit(1), 10_000).unref()
+}
+
+process.on("SIGINT", () => void shutdown("SIGINT"))
+process.on("SIGTERM", () => void shutdown("SIGTERM"))
