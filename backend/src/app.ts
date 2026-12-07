@@ -1,3 +1,4 @@
+import path from "node:path"
 import cookieParser from "cookie-parser"
 import cors from "cors"
 import express from "express"
@@ -32,7 +33,20 @@ export function createApp() {
   app.disable("x-powered-by")
   if (env.TRUST_PROXY) app.set("trust proxy", env.TRUST_PROXY)
 
-  app.use(helmet())
+  // The web app runs on the same origin; maps load tiles and run workers from Mapbox, and files open as blob: URLs.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          "connect-src": ["'self'", "https://api.mapbox.com", "https://*.tiles.mapbox.com", "https://events.mapbox.com"],
+          "img-src": ["'self'", "data:", "blob:", "https://api.mapbox.com"],
+          "worker-src": ["'self'", "blob:"],
+          "child-src": ["'self'", "blob:"],
+          "frame-src": ["'self'", "blob:"],
+        },
+      },
+    }),
+  )
   app.use(cors({ origin: env.CORS_ORIGINS, credentials: true }))
   app.use(express.json({ limit: "100kb" }))
   app.use(cookieParser())
@@ -84,6 +98,14 @@ export function createApp() {
   v1.use("/dashboards", dashboardsRouter)
   v1.use("/admin", adminRouter)
   app.use("/api/v1", v1)
+
+  if (env.WEB_DIST_DIR) {
+    const dist = path.resolve(env.WEB_DIST_DIR)
+    // Hashed build files never change, so browsers can keep them; index.html is always re-checked.
+    app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }))
+    app.use(express.static(dist, { index: false }))
+    app.get(/^\/(?!api\/|health$).*/, (_req, res) => res.sendFile(path.join(dist, "index.html"), { headers: { "Cache-Control": "no-cache" } }))
+  }
 
   app.use(notFoundHandler)
   app.use(errorHandler)

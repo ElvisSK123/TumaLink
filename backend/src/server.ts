@@ -15,6 +15,7 @@ startDeliveryWorker()
 
 server.listen(env.PORT, () => {
   logger.info({ email: emailProvider()?.name ?? "off", sms: smsProvider()?.name ?? "off" }, "notification channels")
+  if (env.PAYMENTS_TEST_MODE) logger.warn("PAYMENTS_TEST_MODE is on: customers can mark bookings paid without money. Turn it off before real launch.")
   logger.info(`TumaLink API listening on http://localhost:${env.PORT} (docs: /api/docs)`)
 })
 

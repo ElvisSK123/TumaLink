@@ -109,7 +109,7 @@ enum PaymentProvider {
   AIRTEL_MONEY
   BANK_TRANSFER
   CARD
-  /// Development only (PAYMENTS_TEST_MODE): marks a booking paid without moving money. Refused in production.
+  /// Demo only (PAYMENTS_TEST_MODE): marks a booking paid without moving money. Turn off before real launch.
   TEST
 }
 

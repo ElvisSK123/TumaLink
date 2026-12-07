@@ -40,7 +40,7 @@ const schema = z.object({
   BANK_ACCOUNT_NAME: z.string().optional(),
   BANK_ACCOUNT_NUMBER: z.string().optional(),
   BANK_SWIFT: z.string().optional(),
-  /** Development only: offers a "Test payment" that marks a booking paid without moving money. Refused in production. */
+  /** Demo switch: offers a "Test payment" that marks a booking paid without moving money. Turn off before real launch. */
   PAYMENTS_TEST_MODE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   // File storage for documents and photos. "local" (development) writes under LOCAL_STORAGE_DIR;
   // "s3" works with Cloudflare R2 or Amazon S3.
@@ -65,6 +65,8 @@ const schema = z.object({
   AT_API_KEY: z.string().optional(),
   /** Registered alphanumeric sender ID, e.g. TUMALINK. Optional; without it the shared short code is used. */
   AT_SENDER_ID: z.string().optional(),
+  /** Built web app (frontend/dist) to serve from this server, so one service hosts the site and the API. */
+  WEB_DIST_DIR: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 })
 
@@ -73,12 +75,18 @@ export type Env = z.infer<typeof schema>
 function load(): Env {
   // An empty line like `PUBLIC_API_URL=` in .env means "not set", not an empty value.
   const raw = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ""))
+  // On Render the site and API share one public address; use it unless set explicitly.
+  const hosted = raw.RENDER_EXTERNAL_URL
+  if (hosted) {
+    raw.PUBLIC_WEB_URL ??= hosted
+    raw.PUBLIC_API_URL ??= hosted
+    raw.CORS_ORIGINS ??= hosted
+  }
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n")
     throw new Error(`Invalid environment configuration:\n${issues}`)
   }
-  if (parsed.data.NODE_ENV === "production" && parsed.data.PAYMENTS_TEST_MODE) throw new Error("PAYMENTS_TEST_MODE must be off in production: test payments mark bookings paid without money")
   return parsed.data
 }
 

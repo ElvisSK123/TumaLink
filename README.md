@@ -117,6 +117,22 @@ Every notification appears in the app (bell icon). Important ones are also sent 
 * **SMS (Africa's Talking):** for the sandbox, use `SMS_PROVIDER=africastalking`, `AT_BASE_URL=https://api.sandbox.africastalking.com`, `AT_USERNAME=sandbox` and the sandbox API key, and watch messages in their simulator. For live SMS in Rwanda, use your live username and API key with `AT_BASE_URL=https://api.africastalking.com`, and optionally a registered sender ID in `AT_SENDER_ID`.
 * Restart the API after changing these. The startup log shows `notification channels` with which ones are on. Tests never send real messages.
 
+## Hosting (Render)
+
+`render.yaml` sets up TumaLink on Render as one web service (the API also serves the website from `frontend/dist`) plus a Postgres database, in Frankfurt.
+
+1. Sign in at render.com with GitHub and allow access to this repository.
+2. New → Blueprint → pick this repository → enter the two Mapbox tokens when asked → Apply.
+3. Each start applies new migrations and the reference data, then starts the server. Pushing to `main` redeploys.
+4. Create the founder account from your own computer (the free plan has no shell): copy the database's **External Database URL** from Render, then in `backend` run `$env:DATABASE_URL="<that URL>"; npx tsx scripts/create-admin.ts` in PowerShell and answer the prompts.
+
+Know before relying on it:
+
+- **Free plan:** the site sleeps after 15 minutes idle (the first visit then takes about a minute) and the free database is deleted after 30 days. Upgrade both for real use.
+- **Uploaded files** are stored on the service's own disk, which is wiped on every deploy and restart. Set `STORAGE_PROVIDER=s3` with Cloudflare R2 or S3 before customers upload documents.
+- **Test payments are on** (`PAYMENTS_TEST_MODE=true`). Set it to `false` in the service's Environment settings before real customers pay.
+- Restrict the public Mapbox token to the site's address in your Mapbox account.
+
 ## What works today
 
 | Experience | URL | Features |
