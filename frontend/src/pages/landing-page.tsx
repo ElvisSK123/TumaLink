@@ -300,7 +300,7 @@ export function LandingPage() {
         </section>
 
         {/* Services */}
-        <section id="services" aria-labelledby="services-title" className="scroll-mt-20 border-t border-border">
+        <section id="services" aria-labelledby="services-title" className="scroll-mt-20">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
             <SectionHeading
               id="services-title"
@@ -331,7 +331,7 @@ export function LandingPage() {
         </section>
 
         {/* Partners */}
-        <section id="partners" aria-labelledby="partners-title" className="scroll-mt-20 border-t border-border">
+        <section id="partners" aria-labelledby="partners-title" className="scroll-mt-20">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
             <SectionHeading
               id="partners-title"
@@ -356,7 +356,7 @@ export function LandingPage() {
         </section>
 
         {/* Safeguards */}
-        <section aria-labelledby="trust-title" className="border-t border-border">
+        <section aria-labelledby="trust-title">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
             <SectionHeading id="trust-title" title="What happens behind every booking." />
             <dl className="mt-14 grid gap-12 md:grid-cols-3 md:gap-10">
@@ -374,7 +374,7 @@ export function LandingPage() {
         </section>
 
         {/* Closing call to action */}
-        <section aria-labelledby="cta-title" className="border-t border-border">
+        <section aria-labelledby="cta-title">
           <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-20 sm:px-8 sm:py-28 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl">
               <h2 id="cta-title" className="text-4xl leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
@@ -396,7 +396,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-border">
+      <footer>
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 text-sm text-muted-foreground sm:px-8 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
             <BrandWordmark className="h-6" />
