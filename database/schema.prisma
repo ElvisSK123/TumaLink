@@ -109,6 +109,8 @@ enum PaymentProvider {
   AIRTEL_MONEY
   BANK_TRANSFER
   CARD
+  /// Development only (PAYMENTS_TEST_MODE): marks a booking paid without moving money. Refused in production.
+  TEST
 }
 
 enum PaymentStatus {
@@ -233,6 +235,8 @@ model User {
   /// Notification preferences (in-app notifications are always on)
   emailNotifications     Boolean                @default(true)
   smsNotifications       Boolean                @default(true)
+  /// True for accounts created by someone else (e.g. a driver added by their company) until the person sets their own password
+  passwordSetupRequired  Boolean                @default(false)
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
   roles                  UserRole[]
@@ -243,6 +247,8 @@ model User {
   payments               Payment[]
   notifications          Notification[]
   notificationDeliveries NotificationDelivery[]
+  passwordSetupTokens    PasswordSetupToken[]   @relation("PasswordSetupFor")
+  passwordSetupsIssued   PasswordSetupToken[]   @relation("PasswordSetupIssuedBy")
   reviewsWritten         Review[]
   disputesRaised         Dispute[]              @relation("DisputeRaisedBy")
   disputesResolved       Dispute[]              @relation("DisputeResolvedBy")
@@ -813,4 +819,20 @@ model NotificationDelivery {
 
   @@index([status, nextAttemptAt])
   @@index([userId, createdAt])
+}
+
+/// One-time link for someone to choose their password (accounts created for them, e.g. drivers).
+/// Only the SHA-256 hash of the token is stored.
+model PasswordSetupToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation("PasswordSetupFor", fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  issuedById String?   @db.Uuid
+  issuedBy   User?     @relation("PasswordSetupIssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
 }

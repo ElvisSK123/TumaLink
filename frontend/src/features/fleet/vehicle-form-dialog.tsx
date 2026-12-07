@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Field } from "@/components/shared/field"
+import { DatePicker } from "@/components/shared/date-picker"
 import { useSaveVehicle } from "./fleet-api"
 
 const year = new Date().getFullYear()
@@ -149,13 +150,13 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: { open: boole
               <Input {...form.register("insurancePolicyNumber")} />
             </Field>
             <Field label="Insurance expires" error={errors.insuranceExpiresAt?.message}>
-              <Input type="date" {...form.register("insuranceExpiresAt")} />
+                {(p) => <Controller control={form.control} name="insuranceExpiresAt" render={({ field }) => <DatePicker {...p} value={field.value} onChange={field.onChange} yearsAhead={5} clearable />} />}
             </Field>
             <Field label="Transport authorization no." error={errors.transportAuthorization?.message}>
               <Input {...form.register("transportAuthorization")} />
             </Field>
             <Field label="Authorization expires" error={errors.authorizationExpiresAt?.message}>
-              <Input type="date" {...form.register("authorizationExpiresAt")} />
+                {(p) => <Controller control={form.control} name="authorizationExpiresAt" render={({ field }) => <DatePicker {...p} value={field.value} onChange={field.onChange} yearsAhead={5} clearable />} />}
             </Field>
           </div>
         </form>

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Field } from "@/components/shared/field"
+import { DatePicker, TimePicker } from "@/components/shared/date-picker"
 import { AddressSearch } from "@/components/maps/address-search"
 import { RoutePreview } from "@/components/maps/route-preview"
 import type { PlaceResult } from "@/lib/maps"
@@ -533,11 +534,11 @@ export function NewBookingForm({ detailPath }: { detailPath: (id: string) => str
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2 md:col-span-2">
-            <Field label="Date (leave empty for as soon as possible)" error={errors.date?.message}>
-              <Input type="date" {...form.register("date")} />
+            <Field label="Date" error={errors.date?.message}>
+                {(p) => <Controller control={form.control} name="date" render={({ field }) => <DatePicker {...p} value={field.value} onChange={field.onChange} min="today" clearable />} />}
             </Field>
             <Field label="Time">
-              <Input type="time" {...form.register("time")} />
+              {(p) => <Controller control={form.control} name="time" render={({ field }) => <TimePicker {...p} value={field.value} onChange={field.onChange} />} />}
             </Field>
           </div>
           <Field label="Notes for the transporter (optional)" className="md:col-span-2">

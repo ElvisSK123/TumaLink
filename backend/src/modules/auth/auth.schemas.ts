@@ -5,7 +5,7 @@ const phone = z
   .trim()
   .regex(/^\+[1-9]\d{7,14}$/, "Use international format, e.g. +250788123456")
 
-const password = z
+export const password = z
   .string()
   .min(10, "Use at least 10 characters")
   .max(128, "Use at most 128 characters")
@@ -49,10 +49,13 @@ export const registerSchema = z.discriminatedUnion("accountType", [
     driver: driverLicence.optional(),
   }),
   z.object({ accountType: z.literal("SUPPLIER"), ...base, company: companyDetails }),
-  z.object({ accountType: z.literal("DRIVER"), ...base, driver: driverLicence }),
 ])
 
+// Drivers don't sign up themselves: their transport company or truck owner adds them (see drivers module).
+
 export type RegisterInput = z.infer<typeof registerSchema>
+
+export const passwordSetupSchema = z.object({ token: z.string().min(20).max(200), password })
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),

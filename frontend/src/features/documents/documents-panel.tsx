@@ -6,6 +6,7 @@ import { errorMessage } from "@/lib/api/errors"
 import { formatDate } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/shared/date-picker"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Pill } from "@/components/shared/status-badge"
@@ -161,7 +162,7 @@ export function DocumentsPanel({
             {expiringTypes.includes(type) && (
               <div className="grid gap-1.5">
                 <Label htmlFor={`doc-exp-${kind}-${id}`}>Expiry date (optional)</Label>
-                <Input id={`doc-exp-${kind}-${id}`} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                <DatePicker id={`doc-exp-${kind}-${id}`} value={expiresAt} onChange={setExpiresAt} min="today" yearsAhead={10} clearable placeholder="No expiry date" />
               </div>
             )}
           </div>

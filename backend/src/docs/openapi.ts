@@ -23,7 +23,7 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: {
     title: "TumaLink API",
-    version: "0.6.0",
+    version: "0.7.0",
     description:
       "Transport & logistics platform API. Authenticate with POST /api/v1/auth/login; send the access token as `Authorization: Bearer`. The refresh token is an httpOnly cookie scoped to /api/v1/auth. Live tracking: Socket.IO at /socket.io with auth.token = access token; events trip:watch, fleet:watch, location:update → trip:location, trip:status.",
   },
@@ -45,7 +45,7 @@ export const openApiDocument = {
   paths: {
     "/auth/register": {
       post: op("Auth", "Create an account (customer, transport company, truck owner, supplier or driver)", body({
-        accountType: { enum: ["CUSTOMER", "TRANSPORT_COMPANY", "TRUCK_OWNER", "SUPPLIER", "DRIVER"] },
+        accountType: { enum: ["CUSTOMER", "TRANSPORT_COMPANY", "TRUCK_OWNER", "SUPPLIER"], description: "Drivers can't sign up; their company adds them (POST /drivers)." },
         fullName: { type: "string" },
         email: { type: "string", format: "email" },
         phone: { type: "string", example: "+250788123456" },
@@ -55,6 +55,8 @@ export const openApiDocument = {
         driver: { type: "object", description: "DRIVER (required) or TRUCK_OWNER (optional): licenceNumber, licenceCategories[], licenceExpiresAt, nationalIdNumber?" },
       }, ["accountType", "fullName", "email", "phone", "password"]), false),
     },
+    "/auth/password-setup/check": { post: op("Auth", "Check a one-time set-password link and see who it's for", body({ token: { type: "string" } }, ["token"]), false) },
+    "/auth/password-setup": { post: op("Auth", "Choose a password from a one-time link (drivers added by their company) and sign in", body({ token: { type: "string" }, password: { type: "string" } }, ["token", "password"]), false) },
     "/auth/login": { post: op("Auth", "Sign in", body({ email: { type: "string" }, password: { type: "string" } }, ["email", "password"]), false) },
     "/auth/refresh": { post: op("Auth", "Rotate the refresh cookie and get a new access token", {}, false) },
     "/auth/logout": { post: op("Auth", "Sign out (revokes the refresh token family)", {}, false) },
@@ -83,8 +85,15 @@ export const openApiDocument = {
     "/vehicles/{id}": { patch: op("Vehicles", "Edit a vehicle (changing key details sends it back to verification)", { parameters: [idParam] }) },
     "/vehicles/{id}/availability": { patch: op("Vehicles", "Set availability", { parameters: [idParam], ...body({ availability: { enum: ["AVAILABLE", "MAINTENANCE", "INACTIVE"] } }, ["availability"]) }) },
     "/vehicles/{id}/driver": { put: op("Vehicles", "Assign or clear the driver", { parameters: [idParam], ...body({ driverId: { type: ["string", "null"], format: "uuid" } }, ["driverId"]) }) },
-    "/drivers": { get: op("Drivers", "Your company's drivers") },
-    "/drivers/link": { post: op("Drivers", "Add a registered driver to your company by email", body({ email: { type: "string" } }, ["email"])) },
+    "/drivers": {
+      get: op("Drivers", "Your company's drivers"),
+      post: op("Drivers", "Add a new driver: creates their account and returns a one-time set-password link (7 days) to send them", body({
+        fullName: { type: "string" }, email: { type: "string" }, phone: { type: "string", example: "+250788123456" }, licenceNumber: { type: "string" },
+        licenceCategories: { type: "array", items: { type: "string" }, example: ["C", "CE"] }, licenceExpiresAt: { type: "string", format: "date" },
+      }, ["fullName", "email", "phone", "licenceNumber", "licenceCategories", "licenceExpiresAt"])),
+    },
+    "/drivers/link": { post: op("Drivers", "Add a driver who already has a TumaLink driver account (and no company) by email", body({ email: { type: "string" } }, ["email"])) },
+    "/drivers/{id}/setup-link": { post: op("Drivers", "New one-time set-password link for a driver who hasn't set a password yet (old links stop working)", { parameters: [idParam] }) },
     "/drivers/{id}/link": { delete: op("Drivers", "Remove a driver from your company", { parameters: [idParam] }) },
     "/drivers/me": { get: op("Drivers", "Your driver profile") },
     "/drivers/me/status": { patch: op("Drivers", "Go available or off duty", body({ status: { enum: ["AVAILABLE", "OFF_DUTY"] } }, ["status"])) },
@@ -132,7 +141,7 @@ export const openApiDocument = {
     "/trips/{id}/location": { post: op("Tracking", "Driver: send a GPS position (REST fallback; Socket.IO event location:update is preferred)", { parameters: [idParam], ...body({ lat: { type: "number" }, lng: { type: "number" }, accuracyMeters: { type: "number" }, speedKph: { type: "number" }, heading: { type: "number" } }, ["lat", "lng"]) }) },
     "/trips/fleet/live": { get: op("Tracking", "Fleet managers: last position of every active trip") },
     "/payments/options": { get: op("Payments", "Amount due and available payment methods for a booking", { parameters: [{ name: "bookingId", in: "query", required: true, schema: { type: "string", format: "uuid" } }] }) },
-    "/payments": { post: op("Payments", "Start a payment (MTN MoMo prompts the phone; bank transfer returns account details and a reference). Paid only after the provider/finance confirms.", body({ bookingId: { type: "string", format: "uuid" }, method: { enum: ["MTN_MOMO", "AIRTEL_MONEY", "BANK_TRANSFER"] }, phone: { type: "string", example: "+250788123456" } }, ["bookingId", "method"])) },
+    "/payments": { post: op("Payments", "Start a payment (MTN MoMo prompts the phone; bank transfer returns account details and a reference). Paid only after the provider/finance confirms.", body({ bookingId: { type: "string", format: "uuid" }, method: { enum: ["MTN_MOMO", "AIRTEL_MONEY", "BANK_TRANSFER", "TEST"], description: "TEST only when PAYMENTS_TEST_MODE is on (development)" }, phone: { type: "string", example: "+250788123456" } }, ["bookingId", "method"])) },
     "/payments/{id}": { get: op("Payments", "Payment / receipt. ?refresh=1 re-checks the status with the provider.", { parameters: [idParam, { name: "refresh", in: "query", schema: { enum: ["1"] } }] }) },
     "/payments/{id}/cancel": { post: op("Payments", "Cancel a pending bank-transfer instruction", { parameters: [idParam] }) },
     "/payments/callbacks/mtn": { post: op("Payments", "MTN MoMo callback (public). Only identifies the payment; status is re-fetched from MTN.", {}, false) },

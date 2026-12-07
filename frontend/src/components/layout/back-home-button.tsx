@@ -9,7 +9,7 @@ export function BackHomeButton({ className }: { className?: string }) {
     <Button asChild variant="ghost" size="sm" className={cn("text-muted-foreground hover:text-foreground", className)}>
       <Link to="/" aria-label="Back to the TumaLink home page">
         <ArrowLeft />
-        <span>Home</span>
+        <span>Back to home</span>
       </Link>
     </Button>
   )

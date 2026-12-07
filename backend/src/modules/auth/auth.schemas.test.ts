@@ -20,11 +20,17 @@ describe("registerSchema", () => {
     ).toBe(true)
   })
 
-  it("requires a valid, unexpired licence for drivers", () => {
+  it("doesn't let drivers sign up themselves", () => {
+    const valid = { licenceNumber: "RW123456", licenceCategories: ["C"], licenceExpiresAt: new Date(Date.now() + 365 * 86_400_000).toISOString() }
+    expect(registerSchema.safeParse({ accountType: "DRIVER", ...base, driver: valid }).success).toBe(false)
+  })
+
+  it("requires a valid, unexpired licence for truck owners who drive", () => {
+    const business = { city: "Kigali" }
     const expired = { licenceNumber: "RW123456", licenceCategories: ["C"], licenceExpiresAt: "2020-01-01" }
-    expect(registerSchema.safeParse({ accountType: "DRIVER", ...base, driver: expired }).success).toBe(false)
+    expect(registerSchema.safeParse({ accountType: "TRUCK_OWNER", ...base, business, driver: expired }).success).toBe(false)
     const valid = { ...expired, licenceExpiresAt: new Date(Date.now() + 365 * 86_400_000).toISOString() }
-    expect(registerSchema.safeParse({ accountType: "DRIVER", ...base, driver: valid }).success).toBe(true)
+    expect(registerSchema.safeParse({ accountType: "TRUCK_OWNER", ...base, business, driver: valid }).success).toBe(true)
   })
 
   it("rejects weak passwords and local phone formats", () => {

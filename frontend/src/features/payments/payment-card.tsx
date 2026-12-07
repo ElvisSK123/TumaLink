@@ -15,7 +15,7 @@ import { PaymentStatusBadge } from "@/components/shared/status-badge"
 import { cn } from "@/lib/utils"
 import { useCancelBankTransfer, usePaymentOptions, usePendingPayment, useStartPayment } from "./payments-api"
 
-const methodIcon = { MTN_MOMO: Smartphone, AIRTEL_MONEY: Smartphone, BANK_TRANSFER: Building2, CARD: Wallet }
+const methodIcon = { MTN_MOMO: Smartphone, AIRTEL_MONEY: Smartphone, BANK_TRANSFER: Building2, CARD: Wallet, TEST: FlaskConical }
 
 function BankInstructions({ bank, payment }: { bank: BankDetails; payment: PaymentView }) {
   const rows: [string, string][] = [
@@ -48,13 +48,15 @@ function PayDialog({ booking, open, onOpenChange, methods, amount }: { booking: 
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const selected = methods.find((m) => m.method === method)
   const isMobile = method === "MTN_MOMO" || method === "AIRTEL_MONEY"
+  const isTest = method === "TEST"
 
   const submit = async () => {
     setPhoneError(null)
     if (isMobile && !/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setPhoneError("Use international format, e.g. +250788123456")
     try {
       await start.mutateAsync({ method, ...(isMobile ? { phone: phone.trim() } : {}) })
-      toast.success(isMobile ? "Check your phone" : "Bank transfer details ready", { description: isMobile ? "Approve the payment request with your MoMo PIN." : "Pay with the reference shown." })
+      if (isTest) toast.success("Test payment recorded", { description: "The booking is marked paid. No real money moved." })
+      else toast.success(isMobile ? "Check your phone" : "Bank transfer details ready", { description: isMobile ? "Approve the payment request with your MoMo PIN." : "Pay with the reference shown." })
       onOpenChange(false)
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors.phone) setPhoneError(err.fieldErrors.phone)
@@ -96,14 +98,18 @@ function PayDialog({ booking, open, onOpenChange, methods, amount }: { booking: 
             </p>
           </div>
         )}
-        {selected?.sandbox && <p className="rounded-md bg-warning-soft px-3 py-2 text-xs">Test mode: this uses the MTN sandbox. No real money moves.</p>}
+        {selected?.sandbox && (
+          <p className="rounded-md bg-warning-soft px-3 py-2 text-xs">
+            {isTest ? "For trying TumaLink before real payments are set up. The booking is marked paid straight away and no money moves." : "Test mode: this uses the MTN sandbox. No real money moves."}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={submit} disabled={start.isPending}>
             {start.isPending && <Loader2 className="animate-spin" />}
-            {isMobile ? "Send payment request" : "Show bank details"}
+            {isTest ? "Pay (test)" : isMobile ? "Send payment request" : "Show bank details"}
           </Button>
         </DialogFooter>
       </DialogContent>

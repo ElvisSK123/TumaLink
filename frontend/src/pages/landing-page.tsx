@@ -61,21 +61,15 @@ const SERVICES = [
 const PARTNERS = [
   {
     role: "Transport companies",
-    text: "Receive booking requests, send quotes, dispatch your trucks and drivers, and see earnings per trip.",
+    text: "Receive booking requests, send quotes, add your drivers, dispatch trucks and see earnings per trip. Drivers follow each trip on their phone.",
     as: "TRANSPORT_COMPANY",
     cta: "Register your company",
   },
   {
     role: "Truck owners",
-    text: "Put your own truck to work. Quote on jobs near you and drive them yourself or assign a driver.",
+    text: "Put your own truck to work. Quote on jobs near you and drive them yourself or add your drivers, who get their own trip screen.",
     as: "TRUCK_OWNER",
     cta: "Register your truck",
-  },
-  {
-    role: "Drivers",
-    text: "See your assigned trips, the pickup and drop-off on the map, and update each step from your phone.",
-    as: "DRIVER",
-    cta: "Register as a driver",
   },
   {
     role: "Material suppliers",

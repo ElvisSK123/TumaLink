@@ -126,7 +126,8 @@ export interface Driver {
   verificationStatus: VerificationStatus
   verificationNote: string | null
   createdAt: string
-  user: { id: string; fullName: string; email: string; phone: string | null }
+  /** passwordSetupRequired: added by the company and hasn't opened their set-password link yet */
+  user: { id: string; fullName: string; email: string; phone: string | null; passwordSetupRequired?: boolean }
   assignedVehicle: { id: string; registrationNumber: string; make: string; model: string } | null
 }
 
@@ -252,7 +253,7 @@ export interface BookingDetail extends BookingListItem {
   viewer: { isCustomer: boolean; isAdmin: boolean; isSupplier: boolean; isTransporter: boolean; isDriver: boolean }
 }
 
-export type PaymentMethod = "MTN_MOMO" | "AIRTEL_MONEY" | "BANK_TRANSFER" | "CARD"
+export type PaymentMethod = "MTN_MOMO" | "AIRTEL_MONEY" | "BANK_TRANSFER" | "CARD" | "TEST"
 export type PaymentState = "INITIATED" | "PENDING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "REFUNDED"
 
 export interface PaymentView {

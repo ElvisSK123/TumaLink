@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useForm } from "react-hook-form"
+import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Building2, IdCard, Loader2, PackageCheck, Route, Truck } from "lucide-react"
@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Field } from "@/components/shared/field"
+import { DatePicker } from "@/components/shared/date-picker"
 import { PageHeader } from "@/components/shared/page-header"
 import { PageSkeleton, QueryError } from "@/components/shared/query-state"
 import { StatCard, StatGrid } from "@/components/shared/stat-card"
@@ -88,7 +89,7 @@ function LicenceDialog({ open, onOpenChange, current }: { open: boolean; onOpenC
             <Input {...form.register("licenceCategories")} />
           </Field>
           <Field label="Expiry date" error={form.formState.errors.licenceExpiresAt?.message}>
-            <Input type="date" {...form.register("licenceExpiresAt")} />
+                {(p) => <Controller control={form.control} name="licenceExpiresAt" render={({ field }) => <DatePicker {...p} value={field.value} onChange={field.onChange} min="tomorrow" yearsAhead={10} />} />}
           </Field>
         </form>
         <DialogFooter>

@@ -4,6 +4,12 @@ import { authenticate } from "../../middleware/authenticate.ts"
 import { requirePermission } from "../../middleware/authorize.ts"
 import { clientMeta, requireAuthContext } from "../../lib/request.ts"
 import { driverLicence } from "../auth/auth.schemas.ts"
+
+const newDriver = driverLicence.extend({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().toLowerCase().email().max(254),
+  phone: z.string().trim().regex(/^\+[1-9]\d{7,14}$/, "Use international format, e.g. +250788123456"),
+})
 import * as drivers from "./drivers.service.ts"
 
 export const driversRouter = Router()
@@ -27,6 +33,15 @@ driversRouter.patch("/me/licence", requirePermission("driver:self"), async (req,
 // ── Company / truck owner managing drivers ──
 driversRouter.get("/", requirePermission("drivers:manage"), async (req, res) => {
   res.json(await drivers.listCompanyDrivers(requireAuthContext(req).userId))
+})
+
+driversRouter.post("/", requirePermission("drivers:manage"), async (req, res) => {
+  const input = newDriver.parse(req.body)
+  res.status(201).json(await drivers.addDriver(requireAuthContext(req).userId, input, clientMeta(req).ipAddress))
+})
+
+driversRouter.post("/:id/setup-link", requirePermission("drivers:manage"), async (req, res) => {
+  res.json({ setupLink: await drivers.reissueSetupLink(requireAuthContext(req).userId, z.string().uuid().parse(req.params.id), clientMeta(req).ipAddress) })
 })
 
 driversRouter.post("/link", requirePermission("drivers:manage"), async (req, res) => {

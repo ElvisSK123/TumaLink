@@ -3,6 +3,7 @@
  * pay before dispatch → provider confirmation → split on delivery → payout; bank transfer; refund.
  */
 import request from "supertest"
+import { addDriver } from "./helpers/add-driver.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { CollectionStatus, MobileMoneyProvider } from "../src/modules/payments/providers/types.ts"
 
@@ -31,11 +32,12 @@ class FakeMomo implements MobileMoneyProvider {
 
 describe.runIf(enabled)("payments (integration)", async () => {
   const { createApp } = await import("../src/app.ts")
-  const { setMobileMoneyProviders, setBankDetails } = await import("../src/modules/payments/providers/registry.ts")
+  const { setMobileMoneyProviders, setBankDetails, setTestPayments } = await import("../src/modules/payments/providers/registry.ts")
   const { prisma } = await import("../src/lib/prisma.ts")
   const momo = new FakeMomo()
   setMobileMoneyProviders({ MTN_MOMO: momo, AIRTEL_MONEY: null })
   setBankDetails({ bankName: "Test Bank", accountName: "TumaLink Test", accountNumber: "000-TEST", swift: null })
+  setTestPayments(false)
 
   const app = createApp()
   const tokens: Record<string, string> = {}
@@ -70,8 +72,9 @@ describe.runIf(enabled)("payments (integration)", async () => {
     await reg("customer", { accountType: "CUSTOMER", fullName: "Pay Customer" })
     const co = await reg("company", { accountType: "TRANSPORT_COMPANY", fullName: "Pay Manager", company: { legalName: `Pay Haulage ${tag}`, registrationNumber: `P${tag}`, phone: phone(), city: "Kigali" } })
     companyId = co.user.companies[0].id
-    const dr = await reg("driver", { accountType: "DRIVER", fullName: "Pay Driver", driver: { licenceNumber: `PL${tag}`, licenceCategories: ["C"], licenceExpiresAt: future(900) } })
-    driverId = dr.user.driver.id
+    const dr = await addDriver(app, tokens.company, { fullName: "Pay Driver", email: email("driver"), phone: phone(), licenceNumber: `PL${tag}` })
+    tokens.driver = dr.accessToken
+    driverId = dr.driverId
     const admin = await reg("admin", { accountType: "CUSTOMER", fullName: "Pay Finance" })
     const role = await prisma.role.findUniqueOrThrow({ where: { key: "PLATFORM_ADMIN" } })
     await prisma.userRole.create({ data: { userId: admin.user.id, roleId: role.id } })
@@ -81,7 +84,6 @@ describe.runIf(enabled)("payments (integration)", async () => {
     heavyId = ref.body.vehicleCategories.find((c: { key: string }) => c.key === "HEAVY_CARGO").id
     const v = await api("company").post("/vehicles", { categoryId: heavyId, registrationNumber: `RP ${tag.slice(-4).toUpperCase()}`, make: "Isuzu", model: "FVZ", manufactureYear: 2020, capacityKg: 15000 })
     vehicleId = v.body.vehicle.id
-    await api("company").post("/drivers/link", { email: email("driver") })
     await prisma.company.update({ where: { id: companyId }, data: { verificationStatus: "VERIFIED" } })
     await prisma.vehicle.update({ where: { id: vehicleId }, data: { verificationStatus: "VERIFIED" } })
     await prisma.driver.update({ where: { id: driverId }, data: { verificationStatus: "VERIFIED", status: "AVAILABLE" } })
@@ -90,6 +92,7 @@ describe.runIf(enabled)("payments (integration)", async () => {
   afterAll(async () => {
     setMobileMoneyProviders(null)
     setBankDetails(undefined)
+    setTestPayments(undefined)
     const users = (await prisma.user.findMany({ where: { email: { endsWith: `${tag}@test.tumalink.local` } }, select: { id: true } })).map((u) => u.id)
     const bookings = (await prisma.booking.findMany({ where: { customerId: { in: users } }, select: { id: true } })).map((b) => b.id)
     await prisma.ledgerEntry.deleteMany({ where: { OR: [{ bookingId: { in: bookings } }, { companyId }] } })
@@ -208,5 +211,26 @@ describe.runIf(enabled)("payments (integration)", async () => {
     expect(res.body.payment).toMatchObject({ status: "FAILED", failureReason: "Not enough money in the MoMo account" })
     expect((await prisma.booking.findUniqueOrThrow({ where: { id } })).paidAt).toBeNull()
     expect((await api("customer").post("/payments", { bookingId: id, method: "MTN_MOMO", phone: "+250788000222" })).status).toBe(201)
+  })
+
+  it("test payment (development switch): offered only when on, and marks the booking paid through the normal path", async () => {
+    const id = await newConfirmedBooking("50000")
+    expect((await api("customer").post("/payments", { bookingId: id, method: "TEST" })).status).toBe(400)
+
+    setTestPayments(true)
+    try {
+      const options = await api("customer").get(`/payments/options?bookingId=${id}`)
+      expect(options.body.methods[0]).toMatchObject({ method: "TEST", sandbox: true })
+      const res = await api("customer").post("/payments", { bookingId: id, method: "TEST" })
+      expect(res.status, JSON.stringify(res.body)).toBe(201)
+      expect(res.body.payment).toMatchObject({ provider: "TEST", status: "SUCCEEDED", amount: "50000" })
+      expect(res.body.payment.providerTransactionId).toMatch(/^TEST-/)
+      expect((await prisma.booking.findUniqueOrThrow({ where: { id } })).paidAt).not.toBeNull()
+      const ledger = await prisma.ledgerEntry.findMany({ where: { bookingId: id } })
+      expect(ledger.map((l) => [l.type, l.method, l.amount.toString()])).toEqual([["CUSTOMER_PAYMENT", "TEST", "50000"]])
+      expect((await api("customer").post("/payments", { bookingId: id, method: "TEST" })).status).toBe(409)
+    } finally {
+      setTestPayments(false)
+    }
   })
 })

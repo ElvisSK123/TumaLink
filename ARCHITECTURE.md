@@ -53,11 +53,11 @@ Each backend module owns its `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `
 
 | Module | Responsibility | Status |
 |---|---|---|
-| auth | register, login, refresh, logout, current session | **this round** |
+| auth | register (customer, transport company, truck owner, supplier), login, refresh, logout, current session, one-time set-password links for accounts created by someone else | **done** |
 | users | profile, admin user management, account status | **this round** |
 | companies | transport companies, truck owners, suppliers; membership; verification | **this round** |
 | vehicles | registration, categories, availability, verification, driver assignment | **this round** |
-| drivers | driver profiles, licence data, availability, verification | **this round** |
+| drivers | added by their transport company or truck owner (no self sign-up), licence data, availability, verification | **done** |
 | materials | material catalog and supplier price lists | **this round** |
 | dashboards | per-role summaries computed from the database | **this round** |
 | admin | verification queue, platform analytics, audit log | **this round** |

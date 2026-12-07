@@ -172,45 +172,6 @@
           ]
         },
         {
-          "name": "Register driver",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"accountType\": \"DRIVER\",\n  \"fullName\": \"Driver Name\",\n  \"email\": \"driver@example.com\",\n  \"phone\": \"+250788000005\",\n  \"password\": \"choose-a-strong-pass1\",\n  \"driver\": {\n    \"licenceNumber\": \"RW000002\",\n    \"licenceCategories\": [\n      \"C\",\n      \"CE\"\n    ],\n    \"licenceExpiresAt\": \"2029-12-31\"\n  }\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
-                  "const body = pm.response.json();",
-                  "if (body.accessToken) pm.collectionVariables.set('accessToken', body.accessToken);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Register supplier",
           "request": {
             "method": "POST",
@@ -287,6 +248,59 @@
               }
             }
           ]
+        },
+        {
+          "name": "Check set-password link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/password-setup/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "password-setup",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{setupToken}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Set password from link (token is after #token= in the link)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/password-setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "password-setup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{setupToken}}\",\n  \"password\": \"choose-a-strong-pass1\"\n}"
+            }
+          }
         },
         {
           "name": "Refresh",
@@ -669,7 +683,63 @@
           }
         },
         {
-          "name": "Link driver by email",
+          "name": "Add a new driver (returns the set-password link)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/drivers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drivers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Driver Name\",\n  \"email\": \"driver@example.com\",\n  \"phone\": \"+250788000005\",\n  \"licenceNumber\": \"RW000002\",\n  \"licenceCategories\": [\n    \"C\",\n    \"CE\"\n  ],\n  \"licenceExpiresAt\": \"2029-12-31\"\n}"
+            }
+          }
+        },
+        {
+          "name": "New set-password link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/drivers/{{driverId}}/setup-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drivers",
+                "{{driverId}}",
+                "setup-link"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a driver who already has an account",
           "request": {
             "method": "POST",
             "header": [

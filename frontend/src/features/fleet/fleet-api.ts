@@ -21,7 +21,7 @@ export type VehicleInput = {
   authorizationExpiresAt?: string | null
 }
 
-function useFleetMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
+function useFleetMutation<TVars, TData = unknown>(fn: (vars: TVars) => Promise<TData>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
@@ -43,5 +43,19 @@ export const useSetAvailability = () =>
   )
 export const useAssignDriver = () =>
   useFleetMutation(({ id, driverId }: { id: string; driverId: string | null }) => api(`/vehicles/${id}/driver`, { method: "PUT", body: { driverId } }))
+export interface SetupLink {
+  url: string
+  expiresAt: string
+}
+export interface NewDriverInput {
+  fullName: string
+  email: string
+  phone: string
+  licenceNumber: string
+  licenceCategories: string[]
+  licenceExpiresAt: string
+}
+export const useAddDriver = () => useFleetMutation((body: NewDriverInput) => api<{ driver: Driver; setupLink: SetupLink }>("/drivers", { method: "POST", body }))
+export const useReissueSetupLink = () => useFleetMutation((driverId: string) => api<{ setupLink: SetupLink }>(`/drivers/${driverId}/setup-link`, { method: "POST" }))
 export const useLinkDriver = () => useFleetMutation((email: string) => api("/drivers/link", { method: "POST", body: { email } }))
 export const useUnlinkDriver = () => useFleetMutation((id: string) => api(`/drivers/${id}/link`, { method: "DELETE" }))

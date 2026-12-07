@@ -102,11 +102,12 @@ export const roleLabel: Record<RoleKey, string> = {
 
 export const placeLabel = (p: { city: string | null; addressLine: string }) => p.city ?? p.addressLine
 
-export const paymentMethodLabel: Record<"MTN_MOMO" | "AIRTEL_MONEY" | "BANK_TRANSFER" | "CARD", string> = {
+export const paymentMethodLabel: Record<"MTN_MOMO" | "AIRTEL_MONEY" | "BANK_TRANSFER" | "CARD" | "TEST", string> = {
   MTN_MOMO: "MTN Mobile Money",
   AIRTEL_MONEY: "Airtel Money",
   BANK_TRANSFER: "Bank transfer",
   CARD: "Card",
+  TEST: "Test payment (no real money)",
 }
 
 export const paymentStatusLabel: Record<"INITIATED" | "PENDING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "REFUNDED", string> = {

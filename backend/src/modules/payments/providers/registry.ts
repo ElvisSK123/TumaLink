@@ -55,3 +55,12 @@ export function bankDetails(): BankDetails | null {
 export function setBankDetails(d: BankDetails | null | undefined) {
   bankOverride = d
 }
+
+let testOverride: boolean | undefined
+/** Development "Test payment" (PAYMENTS_TEST_MODE). Never on in production: env.ts refuses to start. */
+export function testPaymentsEnabled(): boolean {
+  return testOverride ?? env.PAYMENTS_TEST_MODE
+}
+export function setTestPayments(on: boolean | undefined) {
+  testOverride = on
+}

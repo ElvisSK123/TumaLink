@@ -121,8 +121,9 @@ Every notification appears in the app (bell icon). Important ones are also sent 
 
 | Experience | URL | Features |
 |---|---|---|
-| Landing page | `/` | Public page: services, how a booking works, partner sign-up links (`/register?as=DRIVER` etc. preselects the account type). Signed-in visitors get an "Open dashboard" button |
-| Sign up / sign in | `/register`, `/sign-in` | Five account types, validated forms, secure sessions |
+| Landing page | `/` | Public page: services, how a booking works, partner sign-up links (`/register?as=TRUCK_OWNER` etc. preselects the account type). Signed-in visitors get an "Open dashboard" button |
+| Sign up / sign in | `/register`, `/sign-in` | Customer, transport company, truck owner and supplier accounts, validated forms, secure sessions, show/hide password |
+| Set password | `/set-password` | Drivers don't sign up themselves: their company adds them under **Drivers** and sends them a one-time link (7 days) to choose a password |
 | Account settings | `/account` | Name and phone; email and SMS notification switches with recent messages and their delivery status |
 | Customer | `/customer` | Request Freight, Materials or Moving with map search and route preview; compare and accept quotations; pay by MoMo or bank; receipts; follow the truck live; confirm delivery; cancel (refund if paid) |
 | Transport company | `/company` | Booking requests and quotations, dispatch of paid jobs, live fleet map, earnings and payouts, fleet, drivers, company profile |

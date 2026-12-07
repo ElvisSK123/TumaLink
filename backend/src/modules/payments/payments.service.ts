@@ -7,7 +7,7 @@ import { prisma } from "../../lib/prisma.ts"
 import { audit } from "../audit/audit.service.ts"
 import { notify, notifyCompany } from "../notifications/notifications.service.ts"
 import { permissionsForRoles } from "../rbac/rbac.service.ts"
-import { bankDetails, mobileMoney } from "./providers/registry.ts"
+import { bankDetails, mobileMoney, testPaymentsEnabled } from "./providers/registry.ts"
 import type { CollectionStatus, MobileMoneyKey } from "./providers/types.ts"
 
 type Tx = Prisma.TransactionClient
@@ -74,7 +74,11 @@ export async function paymentOptions(userId: string, bookingId: string) {
     paidAt: booking.paidAt,
     // Shown again while a bank transfer is waiting, so the customer can still see where to pay.
     bank: payments.some((p) => p.provider === "BANK_TRANSFER" && p.status === "PENDING") ? bank : null,
-    methods: [...methods, ...(bank ? [{ method: "BANK_TRANSFER" as const, label: "Bank transfer", sandbox: false }] : [])],
+    methods: [
+      ...(testPaymentsEnabled() ? [{ method: "TEST" as const, label: "Test payment (no real money)", sandbox: true }] : []),
+      ...methods,
+      ...(bank ? [{ method: "BANK_TRANSFER" as const, label: "Bank transfer", sandbox: false }] : []),
+    ],
     payments,
   }
 }
@@ -106,6 +110,18 @@ export async function startPayment(userId: string, bookingId: string, input: { m
     })
     await audit({ actorId: userId, action: "payment.start", entityType: "Payment", entityId: payment.id, metadata: { method: "BANK_TRANSFER", amount: due.toString() }, ipAddress: ip })
     return { payment, bank }
+  }
+
+  if (input.method === "TEST") {
+    if (!testPaymentsEnabled()) throw badRequest("Test payments are switched off")
+    const payment = await prisma.payment.create({
+      data: { reference: await nextPaymentReference(), bookingId, payerId: userId, provider: "TEST", amount: due, currencyCode: booking.currencyCode, status: "PENDING" },
+      select: { id: true },
+    })
+    // Confirmed at once through the normal path, so the ledger, notifications and receipt behave as for real money.
+    await applyOutcome(payment.id, { status: "SUCCEEDED", providerTransactionId: `TEST-${randomUUID().slice(0, 8).toUpperCase()}` })
+    await audit({ actorId: userId, action: "payment.start", entityType: "Payment", entityId: payment.id, metadata: { method: "TEST", amount: due.toString() }, ipAddress: ip })
+    return { payment: await prisma.payment.findUniqueOrThrow({ where: { id: payment.id }, select: paymentSelect }), bank: null, sandbox: true }
   }
 
   if (input.method === "CARD") throw badRequest("Card payments aren't available yet")
@@ -151,7 +167,7 @@ export async function refreshPayment(paymentId: string) {
   const payment = await prisma.payment.findUnique({ where: { id: paymentId } })
   if (!payment) throw notFound("Payment")
   if (payment.status !== "PENDING" && payment.status !== "INITIATED") return payment
-  if (payment.provider === "BANK_TRANSFER" || payment.provider === "CARD" || !payment.providerReference) return payment
+  if (payment.provider === "BANK_TRANSFER" || payment.provider === "CARD" || payment.provider === "TEST" || !payment.providerReference) return payment
   const provider = mobileMoney(payment.provider)
   if (!provider) return payment
   let outcome: CollectionStatus

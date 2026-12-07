@@ -40,6 +40,8 @@ const schema = z.object({
   BANK_ACCOUNT_NAME: z.string().optional(),
   BANK_ACCOUNT_NUMBER: z.string().optional(),
   BANK_SWIFT: z.string().optional(),
+  /** Development only: offers a "Test payment" that marks a booking paid without moving money. Refused in production. */
+  PAYMENTS_TEST_MODE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   // File storage for documents and photos. "local" (development) writes under LOCAL_STORAGE_DIR;
   // "s3" works with Cloudflare R2 or Amazon S3.
   STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
@@ -76,6 +78,7 @@ function load(): Env {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n")
     throw new Error(`Invalid environment configuration:\n${issues}`)
   }
+  if (parsed.data.NODE_ENV === "production" && parsed.data.PAYMENTS_TEST_MODE) throw new Error("PAYMENTS_TEST_MODE must be off in production: test payments mark bookings paid without money")
   return parsed.data
 }
 

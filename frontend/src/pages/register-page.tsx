@@ -1,8 +1,8 @@
-import { useForm } from "react-hook-form"
+import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Link, useNavigate, useSearchParams } from "react-router"
-import { Building2, HardHat, Loader2, Mountain, Truck, UserRound } from "lucide-react"
+import { Building2, Loader2, Mountain, Truck, UserRound } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/auth/auth-provider"
 import { homePathFor } from "@/auth/experiences"
@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Field } from "@/components/shared/field"
+import { DatePicker } from "@/components/shared/date-picker"
+import { PasswordInput } from "@/components/shared/password-input"
 import { cn } from "@/lib/utils"
 import { AuthLayout } from "./auth-layout"
 
@@ -20,7 +22,6 @@ const ACCOUNT_TYPES = [
   { value: "CUSTOMER", label: "Customer", description: "Book freight, materials or a move", icon: UserRound },
   { value: "TRANSPORT_COMPANY", label: "Transport company", description: "Several trucks and drivers", icon: Building2 },
   { value: "TRUCK_OWNER", label: "Truck owner", description: "Your own truck or small fleet", icon: Truck },
-  { value: "DRIVER", label: "Driver", description: "Drive for a company or owner", icon: HardHat },
   { value: "SUPPLIER", label: "Material supplier", description: "Sell sand, gravel and more", icon: Mountain },
 ] as const
 type AccountType = (typeof ACCOUNT_TYPES)[number]["value"]
@@ -29,7 +30,7 @@ const phone = z.string().trim().regex(/^\+[1-9]\d{7,14}$/, "Use international fo
 
 const schema = z
   .object({
-    accountType: z.enum(["CUSTOMER", "TRANSPORT_COMPANY", "TRUCK_OWNER", "DRIVER", "SUPPLIER"]),
+    accountType: z.enum(["CUSTOMER", "TRANSPORT_COMPANY", "TRUCK_OWNER", "SUPPLIER"]),
     fullName: z.string().trim().min(2, "Enter your full name"),
     email: z.string().trim().email("Enter a valid email address"),
     phone,
@@ -57,7 +58,7 @@ const schema = z
       need("companyPhone", "Use international format, e.g. +250788123456", phone.safeParse(v.companyPhone ?? "").success)
     }
     if (isCompany || v.accountType === "TRUCK_OWNER") need("city", "Enter your city or district", (v.city ?? "").length >= 2)
-    if (v.accountType === "DRIVER" || (v.accountType === "TRUCK_OWNER" && v.alsoDriver)) {
+    if (v.accountType === "TRUCK_OWNER" && v.alsoDriver) {
       need("licenceNumber", "Enter your licence number", (v.licenceNumber ?? "").length >= 4)
       need("licenceCategories", "e.g. C, CE", /^[A-Za-z0-9]{1,3}(\s*,\s*[A-Za-z0-9]{1,3})*$/.test(v.licenceCategories ?? ""))
       need("licenceExpiresAt", "Enter a future expiry date", !!v.licenceExpiresAt && new Date(v.licenceExpiresAt) > new Date())
@@ -83,8 +84,6 @@ function toRequest(v: FormValues) {
         business: { city: v.city, tradingName: v.tradingName || undefined, registrationNumber: v.registrationNumber || undefined },
         ...(v.alsoDriver ? { driver: licence } : {}),
       }
-    case "DRIVER":
-      return { ...base, driver: licence }
     default:
       return base
   }
@@ -106,7 +105,7 @@ const serverFieldMap: Record<string, keyof FormValues> = {
 export function RegisterPage() {
   const { register: registerAccount } = useAuth()
   const navigate = useNavigate()
-  // Links from the landing page can preselect the account type, e.g. /register?as=DRIVER.
+  // Links from the landing page can preselect the account type, e.g. /register?as=TRUCK_OWNER.
   const [params] = useSearchParams()
   const preselected = ACCOUNT_TYPES.find((t) => t.value === params.get("as"))?.value ?? "CUSTOMER"
   const form = useForm<FormValues>({
@@ -117,7 +116,7 @@ export function RegisterPage() {
   const accountType = form.watch("accountType")
   const alsoDriver = form.watch("alsoDriver")
   const isCompany = accountType === "TRANSPORT_COMPANY" || accountType === "SUPPLIER"
-  const needsLicence = accountType === "DRIVER" || (accountType === "TRUCK_OWNER" && alsoDriver)
+  const needsLicence = accountType === "TRUCK_OWNER" && alsoDriver
 
   return (
     <AuthLayout wide title="Create your TumaLink account" description="Choose how you'll use TumaLink. Business accounts are reviewed before they can take on work.">
@@ -170,7 +169,7 @@ export function RegisterPage() {
             <Input type="email" autoComplete="email" {...form.register("email")} />
           </Field>
           <Field label="Password" error={errors.password?.message} hint="At least 10 characters, with letters and numbers">
-            <Input type="password" autoComplete="new-password" {...form.register("password")} />
+            <PasswordInput autoComplete="new-password" {...form.register("password")} />
           </Field>
         </div>
 
@@ -231,7 +230,7 @@ export function RegisterPage() {
                 <Input {...form.register("licenceCategories")} />
               </Field>
               <Field label="Expiry date" error={errors.licenceExpiresAt?.message}>
-                <Input type="date" {...form.register("licenceExpiresAt")} />
+                {(p) => <Controller control={form.control} name="licenceExpiresAt" render={({ field }) => <DatePicker {...p} value={field.value} onChange={field.onChange} min="tomorrow" yearsAhead={10} />} />}
               </Field>
             </div>
           </section>

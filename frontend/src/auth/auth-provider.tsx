@@ -11,6 +11,8 @@ interface AuthContextValue {
   hasRole: (role: SessionUser["roles"][number]) => boolean
   signIn: (email: string, password: string) => Promise<SessionUser>
   register: (body: unknown) => Promise<SessionUser>
+  /** Finish a one-time set-password link (drivers added by their company) and sign in. */
+  completePasswordSetup: (token: string, password: string) => Promise<SessionUser>
   signOut: () => Promise<void>
   reload: () => Promise<void>
 }
@@ -58,6 +60,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [apply, queryClient],
   )
 
+  const completePasswordSetup = useCallback(
+    async (token: string, password: string) => {
+      const s = await api<SessionResponse>("/auth/password-setup", { method: "POST", body: { token, password } })
+      closeSocket()
+      queryClient.clear()
+      apply(s)
+      return s.user
+    },
+    [apply, queryClient],
+  )
+
   const signOut = useCallback(async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined)
     closeSocket()
@@ -79,10 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole: (r) => user?.roles.includes(r) ?? false,
       signIn,
       register,
+      completePasswordSetup,
       signOut,
       reload,
     }
-  }, [status, user, signIn, register, signOut, reload])
+  }, [status, user, signIn, register, completePasswordSetup, signOut, reload])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

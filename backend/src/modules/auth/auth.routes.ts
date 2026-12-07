@@ -3,7 +3,9 @@ import { isProduction } from "../../config/env.ts"
 import { authenticate } from "../../middleware/authenticate.ts"
 import { authLimiter, refreshLimiter } from "../../middleware/rate-limit.ts"
 import { clientMeta, requireAuthContext } from "../../lib/request.ts"
-import { loginSchema, registerSchema } from "./auth.schemas.ts"
+import { z } from "zod"
+import { loginSchema, passwordSetupSchema, registerSchema } from "./auth.schemas.ts"
+import { checkPasswordSetup, completePasswordSetup } from "./password-setup.service.ts"
 import * as auth from "./auth.service.ts"
 import { getSessionUser } from "./session.service.ts"
 import { REFRESH_COOKIE, refreshCookieOptions } from "./tokens.ts"
@@ -23,6 +25,17 @@ authRouter.post("/register", authLimiter, async (req, res) => {
 authRouter.post("/login", authLimiter, async (req, res) => {
   const { email, password } = loginSchema.parse(req.body)
   sendSession(res, await auth.login(email, password, clientMeta(req)))
+})
+
+// One-time links for people whose account was created for them (drivers added by their company).
+authRouter.post("/password-setup/check", authLimiter, async (req, res) => {
+  const { token } = z.object({ token: z.string().min(20).max(200) }).parse(req.body)
+  res.json(await checkPasswordSetup(token))
+})
+
+authRouter.post("/password-setup", authLimiter, async (req, res) => {
+  const { token, password } = passwordSetupSchema.parse(req.body)
+  sendSession(res, await completePasswordSetup(token, password, clientMeta(req)))
 })
 
 authRouter.post("/refresh", refreshLimiter, async (req, res) => {

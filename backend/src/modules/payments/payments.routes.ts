@@ -38,8 +38,8 @@ paymentsRouter.get("/options", requirePermission("bookings:create"), async (req,
 
 paymentsRouter.post("/", requirePermission("bookings:create"), async (req, res) => {
   const body = z
-    .object({ bookingId: id, method: z.enum(["MTN_MOMO", "AIRTEL_MONEY", "BANK_TRANSFER"]), phone: phone.optional() })
-    .refine((b) => b.method === "BANK_TRANSFER" || !!b.phone, { message: "Enter the mobile money number to charge", path: ["phone"] })
+    .object({ bookingId: id, method: z.enum(["MTN_MOMO", "AIRTEL_MONEY", "BANK_TRANSFER", "TEST"]), phone: phone.optional() })
+    .refine((b) => b.method === "BANK_TRANSFER" || b.method === "TEST" || !!b.phone, { message: "Enter the mobile money number to charge", path: ["phone"] })
     .parse(req.body)
   res.status(201).json(await payments.startPayment(requireAuthContext(req).userId, body.bookingId, body, clientMeta(req).ipAddress))
 })

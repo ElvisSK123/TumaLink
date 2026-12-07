@@ -4,6 +4,7 @@
 import { createServer, type Server as HttpServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import request from "supertest"
+import { addDriver } from "./helpers/add-driver.ts"
 import { io as connect, type Socket } from "socket.io-client"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -67,12 +68,13 @@ describe.runIf(enabled)("live tracking (integration)", async () => {
     await reg("customer", { accountType: "CUSTOMER", fullName: "Track Customer" })
     await reg("stranger", { accountType: "CUSTOMER", fullName: "Track Stranger" })
     const co = await reg("company", { accountType: "TRANSPORT_COMPANY", fullName: "Track Manager", company: { legalName: `Track Haulage ${tag}`, registrationNumber: `T${tag}`, phone: phone(), city: "Kigali" } })
-    const dr = await reg("driver", { accountType: "DRIVER", fullName: "Track Driver", driver: { licenceNumber: `TL${tag}`, licenceCategories: ["C"], licenceExpiresAt: new Date(Date.now() + 9e10).toISOString() } })
+    const added = await addDriver(app, tokens.company, { fullName: "Track Driver", email: email("driver"), phone: phone(), licenceNumber: `TL${tag}` })
+    tokens.driver = added.accessToken
+    const dr = { user: { driver: { id: added.driverId } } }
 
     const ref = await request(app).get("/api/v1/reference")
     const heavy = ref.body.vehicleCategories.find((c: { key: string }) => c.key === "HEAVY_CARGO")
     const v = await api("company").post("/vehicles", { categoryId: heavy.id, registrationNumber: `RT ${tag.slice(-4).toUpperCase()}`, make: "Isuzu", model: "FVZ", manufactureYear: 2020, capacityKg: 15000 })
-    await api("company").post("/drivers/link", { email: email("driver") })
     await prisma.company.update({ where: { id: co.user.companies[0].id }, data: { verificationStatus: "VERIFIED" } })
     await prisma.vehicle.update({ where: { id: v.body.vehicle.id }, data: { verificationStatus: "VERIFIED" } })
     await prisma.driver.update({ where: { id: dr.user.driver.id }, data: { verificationStatus: "VERIFIED", status: "AVAILABLE" } })

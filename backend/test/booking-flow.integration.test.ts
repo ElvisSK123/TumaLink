@@ -3,6 +3,7 @@
  * Runs when TEST_DATABASE_URL is set (migrated + seeded).
  */
 import request from "supertest"
+import { addDriver } from "./helpers/add-driver.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL)
@@ -48,16 +49,15 @@ describe.runIf(enabled)("booking life-cycle (integration)", async () => {
     companyId = c.user.companies[0].id
     const r = await register({ accountType: "TRANSPORT_COMPANY", fullName: "Rival Manager", email: email("rival"), company: { legalName: `Rival Haulage ${tag}`, registrationNumber: `R${tag}`, phone: phone(), city: "Huye" } })
     rival = r.accessToken
-    const d = await register({ accountType: "DRIVER", fullName: "Flow Driver", email: email("driver"), driver: { licenceNumber: `L${tag}`, licenceCategories: ["C"], licenceExpiresAt: future(800) } })
+    const d = await addDriver(app, company, { fullName: "Flow Driver", email: email("driver"), phone: phone(), licenceNumber: `L${tag}` })
     driver = d.accessToken
-    driverId = d.user.driver!.id
+    driverId = d.driverId
 
     const v = await api(company).post("/vehicles", { categoryId: heavy.id, registrationNumber: `RF ${tag.slice(-4).toUpperCase()}`, make: "Isuzu", model: "FVZ", manufactureYear: 2020, capacityKg: 15000 })
     expect(v.status).toBe(201)
     vehicleId = v.body.vehicle.id
     const rv = await api(rival).post("/vehicles", { categoryId: heavy.id, registrationNumber: `RR ${tag.slice(-4).toUpperCase()}`, make: "Fuso", model: "FJ", manufactureYear: 2018, capacityKg: 12000 })
     expect(rv.status).toBe(201)
-    expect((await api(company).post("/drivers/link", { email: email("driver") })).status).toBe(201)
 
     // Verification is an admin decision; the tests set it directly.
     const rivalCompanyId = (await api(rival).get("/companies/mine")).body.items[0].id

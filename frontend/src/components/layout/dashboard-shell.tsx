@@ -8,7 +8,6 @@ import { BrandWordmark } from "./brand-logo"
 import type { NavGroup } from "./nav-types"
 import { NotificationsMenu } from "./notifications-menu"
 import { ThemeToggle } from "./theme-toggle"
-import { UserMenu } from "./user-menu"
 
 /** Layout shared by all six role experiences. Each experience passes its own navigation. */
 export function DashboardShell({ basePath, title, groups, sidebarFooter }: { basePath: string; title: string; groups: NavGroup[]; sidebarFooter?: React.ReactNode }) {
@@ -32,10 +31,8 @@ export function DashboardShell({ basePath, title, groups, sidebarFooter }: { bas
             {current && <span className="font-medium text-foreground">{current.title}</span>}
           </p>
           <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
-            <BackHomeButton className="max-sm:px-2 max-sm:[&>span]:sr-only" />
             <NotificationsMenu />
             <ThemeToggle />
-            <UserMenu />
           </div>
         </header>
         <motion.main
@@ -47,6 +44,7 @@ export function DashboardShell({ basePath, title, groups, sidebarFooter }: { bas
           className="flex-1 px-4 py-6 md:px-6 lg:px-8"
         >
           <div className="mx-auto max-w-[1400px]">
+            <BackHomeButton className="mb-3 -ml-2.5" />
             <Outlet />
           </div>
         </motion.main>

@@ -35,10 +35,19 @@ export function setAccessToken(token: string | null) {
 async function parse(res: Response) {
   if (res.status === 204) return null
   const text = await res.text()
-  const data = text ? JSON.parse(text) : null
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    // Not JSON: e.g. the dev proxy's error page while the API restarts.
+  }
   if (!res.ok) {
     const e = data?.error
-    throw new ApiError(res.status, e?.code ?? "INTERNAL", e?.message ?? `Request failed (${res.status})`, e?.details)
+    const fallback =
+      res.status === 502 || res.status === 503 || res.status === 504
+        ? "Can't reach the TumaLink server right now. It may be restarting. Try again in a moment."
+        : `Request failed (${res.status})`
+    throw new ApiError(res.status, e?.code ?? "INTERNAL", e?.message ?? fallback, e?.details)
   }
   return data
 }

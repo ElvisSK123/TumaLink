@@ -16,6 +16,7 @@ import { AccountPage } from "@/pages/account-page"
 import { LandingPage } from "@/pages/landing-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { RegisterPage } from "@/pages/register-page"
+import { SetPasswordPage } from "@/pages/set-password-page"
 import { SignInPage } from "@/pages/sign-in-page"
 
 const queryClient = new QueryClient({
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
   { path: "/sign-in", element: <RedirectIfSignedIn><SignInPage /></RedirectIfSignedIn> },
   { path: "/register", element: <RedirectIfSignedIn><RegisterPage /></RedirectIfSignedIn> },
+  { path: "/set-password", element: <SetPasswordPage /> },
   { path: "/account", element: <RequireAuth><AccountPage /></RequireAuth> },
   customerRoutes,
   transportCompanyRoutes,

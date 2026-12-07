@@ -9,6 +9,7 @@ import { handleFormError } from "@/lib/api/errors"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/shared/field"
+import { PasswordInput } from "@/components/shared/password-input"
 import { AuthLayout } from "./auth-layout"
 
 const schema = z.object({
@@ -41,7 +42,7 @@ export function SignInPage() {
           <Input type="email" autoComplete="email" {...form.register("email")} />
         </Field>
         <Field label="Password" error={errors.password?.message}>
-          <Input type="password" autoComplete="current-password" {...form.register("password")} />
+          <PasswordInput autoComplete="current-password" {...form.register("password")} />
         </Field>
         <Button type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting && <Loader2 className="animate-spin" />}

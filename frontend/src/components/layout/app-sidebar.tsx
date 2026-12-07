@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sidebar"
 import { BrandMark, BrandWordmark } from "./brand-logo"
 import type { NavGroup } from "./nav-types"
+import { UserMenu } from "./user-menu"
 
 export function AppSidebar({ basePath, groups, footer }: { basePath: string; groups: NavGroup[]; footer?: React.ReactNode }) {
   const { pathname } = useLocation()
@@ -54,7 +55,10 @@ export function AppSidebar({ basePath, groups, footer }: { basePath: string; gro
           </SidebarGroup>
         ))}
       </SidebarContent>
-      {footer && <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:hidden">{footer}</SidebarFooter>}
+      <SidebarFooter className="gap-3 border-t border-sidebar-border p-2">
+        {footer && <div className="px-1 pt-1 group-data-[collapsible=icon]:hidden">{footer}</div>}
+        <UserMenu />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )

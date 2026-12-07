@@ -23,10 +23,9 @@ const roleFor: Record<RegisterInput["accountType"], RoleKey> = {
   TRANSPORT_COMPANY: "TRANSPORT_COMPANY_ADMIN",
   TRUCK_OWNER: "TRUCK_OWNER",
   SUPPLIER: "SUPPLIER_ADMIN",
-  DRIVER: "DRIVER",
 }
 
-async function roleId(tx: Prisma.TransactionClient, key: RoleKey) {
+export async function roleId(tx: Prisma.TransactionClient, key: RoleKey) {
   const role = await tx.role.findUnique({ where: { key }, select: { id: true } })
   if (!role) throw new Error(`Role ${key} missing — run the database seed`)
   return role.id
@@ -77,7 +76,8 @@ export async function register(input: RegisterInput, meta: ClientMeta) {
 
     await tx.userRole.create({ data: { userId: user.id, roleId: await roleId(tx, roleFor[input.accountType]), companyId } })
 
-    const licence = input.accountType === "DRIVER" ? input.driver : input.accountType === "TRUCK_OWNER" ? input.driver : undefined
+    // A truck owner who also drives gets a driver profile.
+    const licence = input.accountType === "TRUCK_OWNER" ? input.driver : undefined
     if (licence) {
       await tx.driver.create({
         data: {
@@ -116,7 +116,7 @@ export async function login(email: string, password: string, meta: ClientMeta) {
   return startSession(user.id, meta)
 }
 
-async function startSession(userId: string, meta: ClientMeta, familyId: string = randomUUID()) {
+export async function startSession(userId: string, meta: ClientMeta, familyId: string = randomUUID()) {
   const { token, tokenHash } = createRefreshToken()
   await prisma.refreshToken.create({
     data: {
